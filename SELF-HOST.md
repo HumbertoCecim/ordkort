@@ -67,6 +67,12 @@ Como alternativa, importar o backup JSON no endereço novo ainda vazio. Essa imp
 
 Limitação do mecanismo original: o histórico detalhado de respostas da store IndexedDB `log` não entra na sincronização nem no backup JSON. Os cartões mantêm seu progresso/agendamento e as estatísticas diárias são transferidas. O endereço antigo continua disponível para consultar seu histórico local detalhado. Não foi acrescentado um mecanismo novo de migração nesta mudança de endereço.
 
+## Idiomas em destaque
+
+`public/js/config.js → featuredLanguages` contém os códigos em destaque, nesta ordem: `ny` (chichewa/nyanja), `ts` (xitsonga/xichangana). A tela inicial oferece atalhos que pedem confirmação do idioma de base antes de continuar; a troca de idioma mostra os mesmos atalhos para quem ainda não estuda esses idiomas. Seletores de idioma de destino mostram os destaques primeiro. Idioma de base, escolhas já salvas, baralhos e progresso permanecem como estavam.
+
+Todos os demais idiomas, incluindo polonês, continuam disponíveis. A busca também reconhece “xichangana”, “changana”, “nyanja” e “chinyanja”. Para destacar outro idioma do catálogo, acrescentar seu código a `featuredLanguages` e publicar normalmente o Worker; não há cadastro ou banco novo. Essa preferência controla somente a apresentação: não acrescenta um provedor de voz nem garante qualidade regional de geração para outro idioma.
+
 ## Verificação após deploy
 
 1. Abrir o site e conferir a resposta de `/api/limits`.

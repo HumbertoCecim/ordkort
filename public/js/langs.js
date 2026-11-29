@@ -183,6 +183,18 @@
   const map = Object.fromEntries(list.map((l) => [l.code, l]));
   const get = (c) => map[c] || { code: c, name: c, en: c, tts: c, hello: '', rtl: false };
 
+  // Presentation order only: never remove a language or mutate the shared catalog.
+  function prioritized(codes = []) {
+    const first = [...new Set(codes)].filter((c) => map[c]);
+    return [...first.map(get), ...list.filter((l) => !first.includes(l.code))];
+  }
+  const ALIASES = { ts: 'xichangana changana chichangana', ny: 'nyanja chinyanja' };
+  function matches(code, query) {
+    const normal = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    const l = get(code), q = normal(query);
+    return !q || normal(`${l.name} ${l.en} ${ALIASES[code] || ''}`).includes(q) || code === q;
+  }
+
   /* The gender an article shows (c = common gender). A noun's gender is its article's: "en tallerken" is
      masculine whatever the AI wrote — used in the prompts, to check AI cards and for the label on a card. */
   const ARTICLE_GENDER = {
@@ -315,6 +327,8 @@
     guess,
     list,
     get,
+    prioritized,
+    matches,
     name: (c) => get(c).name,
     en: (c) => get(c).en,
     rtl: (c) => get(c).rtl,

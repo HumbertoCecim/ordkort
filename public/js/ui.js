@@ -327,10 +327,22 @@
     return wrap;
   }
 
-  function langSelect(value, { withAuto = false, exclude = [], onChange, cls = '' } = {}) {
+  function featuredLanguages(onPick, { exclude = [] } = {}) {
+    const codes = [...new Set(A.config.featuredLanguages || [])].filter((c) => A.langs.has(c) && !exclude.includes(c));
+    if (!codes.length) return null;
+    return h('div', { class: 'lang-grid featured-languages', role: 'group', 'aria-label': A.t('onb.target') }, codes.map((c) => {
+      const l = A.langs.get(c);
+      return h('button', { class: 'lang-tile featured', type: 'button', onclick: () => onPick(c) },
+        h('span', { class: 'lang-hello serif', lang: c, dir: 'auto' }, l.hello),
+        h('b', { lang: c, dir: 'auto' }, l.name),
+        h('small', null, c === 'ts' ? 'Xichangana · Tsonga' : c === 'ny' ? 'Nyanja' : l.en));
+    }));
+  }
+
+  function langSelect(value, { withAuto = false, exclude = [], onChange, cls = '', preferred = [] } = {}) {
     const sel = h('select', { class: 'select ' + cls });
     if (withAuto) sel.append(h('option', { value: 'auto' }, A.t('tr.auto')));
-    for (const l of A.langs.list) {
+    for (const l of A.langs.prioritized(preferred)) {
       if (exclude.includes(l.code)) continue;
       sel.append(h('option', { value: l.code }, l.name === l.en ? l.name : `${l.name} — ${l.en}`));
     }
@@ -408,6 +420,6 @@
   Object.assign(A, {
     h, icon, logo, add: addTo, put: putTo, rich, lt, toast, modal, confirm: confirmBox, prompt: promptBox,
     speak, speakBtn, canSpeak: (l) => !!voiceFor(l),
-    segmented, langSelect, table, skeleton, loading, debounce, deckTitle, download, reportBtn,
+    segmented, langSelect, featuredLanguages, table, skeleton, loading, debounce, deckTitle, download, reportBtn,
   });
 })();

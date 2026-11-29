@@ -47,14 +47,14 @@
 
       const back = () => h('button', { class: 'link-btn', type: 'button', onclick: () => { st.step--; draw(); } }, icon('back', 16), t('onb.back'));
 
-      const langGrid = (exclude, onPick, selected) => {
+      const featured = A.config.featuredLanguages || [];
+      const langGrid = (exclude, onPick, selected, preferred = []) => {
         const q = h('input', { class: 'input', type: 'search', placeholder: t('onb.search') });
-        const pop = POPULAR.filter((c) => c !== exclude).map(A.langs.get);
-        const rest = A.langs.list.filter((l) => !POPULAR.includes(l.code) && l.code !== exclude);
+        const languages = A.langs.prioritized([...preferred, ...POPULAR]).filter((l) => l.code !== exclude);
         const grid = h('div', { class: 'lang-grid' });
         const fill = () => {
           const f = q.value.trim().toLowerCase();
-          const list = [...pop, ...rest].filter((l) => !f || l.name.toLowerCase().includes(f) || l.en.toLowerCase().includes(f) || l.code === f);
+          const list = languages.filter((l) => A.langs.matches(l.code, f));
           grid.replaceChildren(...list.map((l) => h('button', {
             class: 'lang-tile' + (l.code === selected ? ' on' : ''), type: 'button', onclick: () => onPick(l.code),
           },
@@ -90,9 +90,10 @@
 
       const steps = [
         () => h('section', { class: 'onb-hero' },
-          h('div', { class: 'onb-cards' }, SAMPLES.map(miniCard), h('p', { class: 'onb-tap' }, t('onb.tap'))),
+          featured.some(A.langs.has) ? null : h('div', { class: 'onb-cards' }, SAMPLES.map(miniCard), h('p', { class: 'onb-tap' }, t('onb.tap'))),
           A.rich(t('onb.title'), 'h1'),
           h('p', { class: 'lede' }, t('onb.lede')),
+          A.featuredLanguages((code) => { st.target = code; st.step = 1; draw(); }),
           h('ul', { class: 'onb-feats' },
             h('li', null, icon('cards'), h('span', null, t('onb.f1'))),
             h('li', null, icon('book'), h('span', null, t('onb.f2'))),
@@ -106,13 +107,13 @@
         () => h('section', { class: 'onb-step' },
           h('h2', { class: 'display sm' }, t('onb.native')),
           h('p', { class: 'muted' }, t('onb.native_hint')),
-          langGrid(null, (c) => { st.native = c; if (st.target === c) st.target = null; st.step = 2; draw(); }, st.native),
+          langGrid(null, (c) => { st.native = c; if (st.target === c) st.target = null; st.step = st.target ? 3 : 2; draw(); }, st.native),
           back()),
 
         () => h('section', { class: 'onb-step' },
           h('h2', { class: 'display sm' }, t('onb.target')),
           h('p', { class: 'muted' }, t('onb.target_hint')),
-          langGrid(st.native, (c) => { st.target = c; st.step = 3; draw(); }, st.target),
+          langGrid(st.native, (c) => { st.target = c; st.step = 3; draw(); }, st.target, featured),
           back()),
 
         () => h('section', { class: 'onb-step' },

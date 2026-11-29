@@ -7,6 +7,25 @@ import { browser } from './helpers.mjs';
 const { App } = browser(['public/js/langs.js']);
 const L = App.langs;
 
+test('featured language order preserves the full catalog and its original order', () => {
+  const original = L.list.map((l) => l.code).join(',');
+  const ordered = L.prioritized(['ny', 'ts', 'ny', 'not-a-language']);
+  assert.equal(ordered.slice(0, 2).map((l) => l.code).join(','), 'ny,ts');
+  assert.equal(ordered.length, L.list.length);
+  assert.equal(new Set(ordered.map((l) => l.code)).size, L.list.length);
+  assert.ok(ordered.some((l) => l.code === 'pl'));
+  assert.ok(ordered.some((l) => l.code === 'pt'));
+  assert.equal(L.list.map((l) => l.code).join(','), original);
+});
+
+test('language search recognizes the names used by learners in Mozambique', () => {
+  for (const name of ['xichangana', 'Changana', '  Xitsonga  ', 'ts']) assert.ok(L.matches('ts', name), name);
+  for (const name of ['nyanja', 'Chinyanja', 'Chichewa', 'ny']) assert.ok(L.matches('ny', name), name);
+  assert.ok(L.matches('pt', 'portugues'));
+  assert.ok(L.matches('pl', 'polish'));
+  assert.equal(L.matches('pl', 'nyanja'), false);
+});
+
 test('the letters tell the language where they can', () => {
   assert.equal(L.guess(['щека', 'бедро', 'объект']), 'ru');
   assert.equal(L.guess(['привіт', 'їжа']), 'uk');

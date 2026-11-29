@@ -23,7 +23,7 @@
       const outTools = h('div', { class: 'tr-tools' });
       const analysis = h('div', { class: 'tr-analysis' });
       const fromSel = A.langSelect(st.from, { withAuto: true, onChange: (v) => { st.from = v; } });
-      const toSel = A.langSelect(st.to, { onChange: (v) => { st.to = v; } });
+      const toSel = A.langSelect(st.to, { preferred: A.config.featuredLanguages, onChange: (v) => { st.to = v; } });
       const goBtn = h('button', { class: 'btn btn-primary btn-lg', type: 'button' }, icon('sparkle', 18), t('tr.go'));
 
       ta.addEventListener('input', () => {

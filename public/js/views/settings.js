@@ -205,6 +205,7 @@
               },
             })),
             row(t('set.target'), t('set.target_hint'), A.langSelect(s.target, {
+              preferred: A.config.featuredLanguages,
               exclude: [s.native],
               onChange: (v) => { A.store.set({ target: v }); A.route(); },
             })),

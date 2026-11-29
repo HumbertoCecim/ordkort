@@ -93,16 +93,17 @@
         p.target === s.target ? icon('check') : null)));
 
     const grid = h('div', { class: 'lang-grid compact', hidden: true },
-      A.langs.list.filter((l) => l.code !== s.native && !pairs.some((p) => p.target === l.code)).map((l) =>
+      A.langs.prioritized(A.config.featuredLanguages).filter((l) => l.code !== s.native && !pairs.some((p) => p.target === l.code)).map((l) =>
         h('button', { class: 'lang-tile', type: 'button', onclick: () => { m.close(); switchTarget(l.code); } },
           h('b', { lang: l.code }, l.name), h('small', null, l.en))));
     const addBtn = h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => { grid.hidden = !grid.hidden; addBtn.hidden = true; } }, icon('plus'), t('pair.add'));
+    const featured = A.featuredLanguages((code) => { m.close(); switchTarget(code); }, { exclude: [s.native, ...pairs.map((p) => p.target)] });
 
     const m = modal();
     function modal() {
       return A.modal({
         title: t('pair.title'),
-        body: [h('p', { class: 'muted small' }, t('pair.hint', { lang: A.langs.name(s.native) })), list, addBtn, grid],
+        body: [h('p', { class: 'muted small' }, t('pair.hint', { lang: A.langs.name(s.native) })), list, featured, addBtn, grid],
       });
     }
   }

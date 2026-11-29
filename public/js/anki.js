@@ -79,7 +79,7 @@
     const fillHint = h('small');
     const preview = h('ul', { class: 'share-preview' });
     const go = h('button', { class: 'btn btn-primary', type: 'button' });
-    const targetSel = A.langSelect(target, { exclude: [s.native], onChange: (v) => { target = v; labels(); sample(); } });
+    const targetSel = A.langSelect(target, { preferred: A.config.featuredLanguages, exclude: [s.native], onChange: (v) => { target = v; labels(); sample(); } });
 
     function labels() {
       into.textContent = t('anki.into', { target: A.langs.name(target), native: N });
