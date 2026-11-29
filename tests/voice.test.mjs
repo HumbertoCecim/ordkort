@@ -289,6 +289,43 @@ test('Tsonga Giggy audio survives regional cache misses through D1 without spend
   }
 });
 
+test('the pre-existing Tsonga D1 audio address is retained when Chichewa support is added', async () => {
+  const f = giggyFetch(), DB = db(), env = { ...giggySettings, DB, GIGGY_NY_VOICE: 'ny-test-voice' };
+  const oldKey = 'tts1:c3c3685d0e7a912d84ac4d2b2c5d6fae';
+  DB.cache.set(oldKey, { v: JSON.stringify({ t: 'audio/mpeg', d: Buffer.from(MP3).toString('base64'), by: 'Giggy (Tsonga)', made: true, persist: true }), t: Date.now() });
+  cacheForget(oldKey);
+  try {
+    const response = await ask(env, 'ts', 'Avuxeni vanghana.');
+    assert.equal(response.status, 200);
+    assert.deepEqual(new Uint8Array(await response.arrayBuffer()), MP3);
+    assert.equal(f.calls.length, 0, 'audio generated before Chichewa support is not regenerated');
+    assert.equal(DB.hits.get(monthlyKey()), undefined);
+  } finally { forgetDB(DB); f.restore(); }
+});
+
+test('Chichewa uses its own voice, reuses D1 audio and shares the existing monthly allowance with Tsonga', async () => {
+  const f = giggyFetch(), DB = db();
+  const env = { ...giggySettings, DB, GIGGY_NY_VOICE: 'a3c7f0b9-752e-4d98-b061-5e347a6cf290', GIGGY_TTS_MONTHLY_CREDITS: '20' };
+  try {
+    const first = await ask(env, 'ny', 'Moni');
+    assert.equal(first.status, 200);
+    assert.equal(decodeURIComponent(first.headers.get('X-Voice-By')), 'Giggy (Chichewa/Nyanja)');
+    assert.deepEqual(new Uint8Array(await first.arrayBuffer()), MP3);
+    assert.equal(f.calls.length, 1);
+    assert.equal(f.calls[0].voice, env.GIGGY_NY_VOICE);
+    assert.notEqual(f.calls[0].voice, env.GIGGY_TS_VOICE);
+    assert.equal(DB.hits.get(monthlyKey()), 10);
+    forgetDB(DB);
+    assert.equal((await ask(env, 'ny', 'Moni')).status, 200);
+    assert.equal(f.calls.length, 1, 'another device reads the same cached Chichewa word');
+    assert.equal(DB.hits.get(monthlyKey()), 10, 'cached playback spends no extra credits');
+    assert.equal((await ask(env, 'ts', 'Hi dyondza swin’we.')).status, 200);
+    assert.equal(DB.hits.get(monthlyKey()), 20);
+    assert.equal((await ask(env, 'ny', 'Ndili bwino.')).status, 404, 'the shared allowance is spent, not doubled per language');
+    assert.equal(f.calls.length, 2);
+  } finally { forgetDB(DB); f.restore(); }
+});
+
 test('a changed Tsonga voice or case uses its own durable audio and provider identity', async () => {
   const f = giggyFetch(), DB = db(), env = { ...giggySettings, DB };
   try {
@@ -358,7 +395,7 @@ test('Tsonga recordings keep precedence and other languages never reach Giggy', 
   } finally { forgetDB(DB); f.restore(); }
 });
 
-test('the browser bypasses stale Tsonga 404 URLs and keeps case-sensitive Tsonga playback identities', async () => {
+test('the browser bypasses stale Tsonga and Chichewa 404 URLs while keeping their case-sensitive playback identities', async () => {
   const { App } = browser(['public/js/media.js']);
   const calls = [];
   App.ai = { call: async (path) => { calls.push(path); return new Response(null, { status: 404 }); } };
@@ -368,7 +405,13 @@ test('the browser bypasses stale Tsonga 404 URLs and keeps case-sensitive Tsonga
   assert.match(calls[0], /&v=2$/);
   await App.media.voice('avuxeni vanghana', 'ts');
   assert.equal(calls.length, 2, 'case is kept in the Tsonga audio identity');
+  await App.media.voice(' Moni\n bwenzi ', 'ny');
+  await App.media.voice('Moni bwenzi', 'ny');
+  assert.equal(calls.length, 3, 'normalised Chichewa spaces refer to the same audio');
+  assert.match(calls[2], /&v=2$/);
+  await App.media.voice('moni bwenzi', 'ny');
+  assert.equal(calls.length, 4, 'Chichewa keeps case too');
   await App.media.voice('Dzień dobry', 'pl');
-  assert.equal(calls.length, 3);
-  assert.doesNotMatch(calls[2], /&v=/, 'other languages retain their existing URL');
+  assert.equal(calls.length, 5);
+  assert.doesNotMatch(calls[4], /&v=/, 'other languages retain their existing URL');
 });

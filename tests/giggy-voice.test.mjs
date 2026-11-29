@@ -1,7 +1,7 @@
 // Network fakes only: these tests never create or pay for speech generations.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { giggyVoice } from '../src/sources/giggy.js';
+import { giggyVoice, giggyVoiceId } from '../src/sources/giggy.js';
 
 const env = { GIGGY_API_KEY: 'SECRET_KEY', GIGGY_TS_VOICE: '69acb5b7-7266-5090-beb3-97598aea77d7' };
 const MP3 = new Uint8Array([0x49, 0x44, 0x33, 4, 0, 0, 1, 2, 3]);
@@ -35,11 +35,28 @@ test('one bounded Fast MP3 request goes only to the fixed origin and yields audi
     assert.equal(init.headers['xi-api-key'], 'SECRET_KEY');
     assert.equal(init.headers['Content-Type'], 'application/json');
     assert.match(init.headers['Idempotency-Key'], /^ordkort-ts-v1:[a-f0-9]{64}$/);
+    assert.equal(init.headers['Idempotency-Key'], 'ordkort-ts-v1:9fdcf83f71db1330bb8da6d490d6471cb89a751075517bb7770e3c15c686923b', 'existing Tsonga generation identities must not change');
     assert.ok(!init.headers['Idempotency-Key'].includes('Avuxeni'));
     assert.deepEqual(JSON.parse(init.body), {
       text: 'Avuxeni vanghana.', voice_id: env.GIGGY_TS_VOICE,
       model_id: 'giggyspeech', mode: 'fast', output_format: 'mp3_24000_160',
     });
+  });
+});
+
+test('Chichewa requires its own explicit voice and never borrows the configured Tsonga voice', async () => {
+  const calls = [], settings = { ...env, GIGGY_NY_VOICE: 'a3c7f0b9-752e-4d98-b061-5e347a6cf290' };
+  await fake(async (_, init) => { calls.push(init); return audio(); }, async () => {
+    assert.equal(giggyVoiceId(env, 'ny'), '');
+    assert.equal(await giggyVoice(env, 'ny', 'Moni'), null);
+    assert.equal(await giggyVoice({ ...settings, GIGGY_NY_VOICE: ' ' }, 'ny', 'Moni'), null);
+    assert.equal(giggyVoiceId({ GIGGY_NY_VOICE: settings.GIGGY_NY_VOICE }, 'ny'), '', 'a voice alone cannot enable paid calls');
+    assert.equal(calls.length, 0);
+    const out = await giggyVoice(settings, 'ny', ' Moni\n bwenzi. ');
+    assert.deepEqual(out, { bytes: MP3, type: 'audio/mpeg', by: 'Giggy (Chichewa/Nyanja)', made: true });
+    assert.equal(JSON.parse(calls[0].body).voice_id, settings.GIGGY_NY_VOICE);
+    assert.notEqual(JSON.parse(calls[0].body).voice_id, env.GIGGY_TS_VOICE);
+    assert.match(calls[0].headers['Idempotency-Key'], /^ordkort-ny-v1:[a-f0-9]{64}$/);
   });
 });
 

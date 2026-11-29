@@ -2,7 +2,7 @@
 
    1. A native speaker: the recording on the word's Wiktionary page (Lingua Libre and others on Wikimedia Commons,
       under free licences), for a single word. "et hus" is looked up as "hus".
-   2. Optional Giggy speech for Tsonga, saved once in D1 within a monthly credit budget.
+   2. Optional Giggy speech for Tsonga and Chichewa, saved once in D1 within one monthly credit budget.
    3. A synthetic voice from Workers AI: legacy MeloTTS, or optional Aura-2 for English when TTS_MODEL is configured.
       Within a daily budget of characters for the whole site (TTS_DAILY_CHARS); set it for the chosen model's cost.
    4. Nothing: the browser then uses the system's voice.
@@ -15,7 +15,7 @@ import { cacheGet, cacheSet, cacheOf, bump } from '../core/db.js';
 import { takeSimple, takeStore } from '../core/limits.js';
 import { HttpError, str, sha256, readBytes, UA } from '../core/util.js';
 import * as W from './wiktionary.js';
-import { giggyVoice } from './giggy.js';
+import { giggyVoice, giggyVoiceId } from './giggy.js';
 
 const YEAR = 365 * 864e5;
 const MAX_BYTES = 1024 * 1024;
@@ -104,14 +104,14 @@ async function synthetic(env, lang, text) {
 
 // One shared monthly allowance, charged before admission. An ambiguous failure
 // keeps its reservation: neither a timeout nor another device can refund it.
-async function giggy(env, text) {
+async function giggy(env, lang, text) {
   const budget = env.GIGGY_TTS_MONTHLY_CREDITS == null ? 2000 : Number(env.GIGGY_TTS_MONTHLY_CREDITS);
   if (!Number.isFinite(budget) || budget <= 0) return null;
   const credits = Math.max(10, Math.ceil([...text].length / 50) * 4);
   const month = new Date().toISOString().slice(0, 7);
   const used = await bump(env.DB, `tts:giggy:credits:${month}`, 32 * 864e5, credits);
   if (used > budget) return null;
-  const out = await giggyVoice(env, 'ts', text);
+  const out = await giggyVoice(env, lang, text);
   return out ? { t: out.type, d: b64(out.bytes), by: out.by, made: true, persist: true } : null;
 }
 
@@ -135,12 +135,12 @@ export async function tts(request, env, key) {
   const lang = u.searchParams.get('l') || '';
   let text = str(u.searchParams.get('q'), 200).replace(/\s+/g, ' ').trim();
   if (!App.langs.has(lang) || !text) throw new HttpError(400, 'bad_request');
-  if (lang === 'ts') text = text.normalize('NFC');
-  const useGiggy = lang === 'ts' && typeof env.GIGGY_API_KEY === 'string' && env.GIGGY_API_KEY.trim()
-    && typeof env.GIGGY_TS_VOICE === 'string' && env.GIGGY_TS_VOICE.trim();
-  const provider = useGiggy ? `giggy-v1:${env.GIGGY_TS_VOICE.trim()}:giggyspeech:fast:mp3_24000_160\n`
+  const preserveCase = lang === 'ts' || lang === 'ny';
+  if (preserveCase) text = text.normalize('NFC');
+  const voice = giggyVoiceId(env, lang);
+  const provider = voice ? `giggy-v1:${voice}:giggyspeech:fast:mp3_24000_160\n`
     : env.TTS_MODEL ? `${env.TTS_MODEL}:${env.TTS_LANG || 'en'}\n` : '';
-  const k = 'tts1:' + (await sha256(provider + lang + '\n' + (lang === 'ts' ? text : text.toLowerCase()))).slice(0, 32);
+  const k = 'tts1:' + (await sha256(provider + lang + '\n' + (preserveCase ? text : text.toLowerCase()))).slice(0, 32);
   const hit = await cacheGet(env.DB, k, YEAR);
   if (hit) return hit.none ? none() : answer(hit);
   const made = await edge()?.match(edgeKey(k)).catch(() => null);
@@ -148,7 +148,7 @@ export async function tts(request, env, key) {
   await takeSimple(env, 'tts', key, 300, 36e5);
   const word = singleWord(text);
   let v = word ? await speaker(env, lang, word) : null;
-  if (!v && useGiggy) v = await giggy(env, text);
+  if (!v && voice) v = await giggy(env, lang, text);
   if (!v) v = await synthetic(env, lang, text);
   if (v.later) return none();
   if (v.made && !v.persist) {

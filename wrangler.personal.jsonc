@@ -35,6 +35,7 @@
     "TTS_LANG": "en",
     "TTS_DAILY_CHARS": "1000",
     "GIGGY_TS_VOICE": "69acb5b7-7266-5090-beb3-97598aea77d7",
+    "GIGGY_NY_VOICE": "bc399f89-5a26-53de-9690-1b1fdb1520d2",
     "GIGGY_TTS_MONTHLY_CREDITS": "2000"
   }
 }
