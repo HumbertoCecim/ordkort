@@ -75,6 +75,10 @@ Todos os demais idiomas, incluindo polonês, continuam disponíveis. A busca tam
 
 `preferredNativeLanguages: ['pt', 'en', 'es']` coloca português, inglês e espanhol primeiro na escolha do idioma conhecido, tanto na configuração inicial quanto nas Definições. A ordem é independente dos idiomas de estudo em destaque e não muda o idioma já escolhido.
 
+Na primeira visita, a interface segue as preferências de idioma do navegador, normalizando variantes como `pt-BR`, `pt-MZ`, `en-US` e `es-ES`. `defaultUiLanguage: 'pt'` é usado quando nenhuma tradução inicial está disponível entre essas preferências. O idioma da interface inicial é separado do idioma conhecido, que a pessoa ainda precisa confirmar. Preferências já salvas continuam prevalecendo.
+
+`public/js/i18n/welcome.js` inclui textos estáticos em português e espanhol para a tela inicial, os passos de configuração e a entrada de código de vinculação. Não há chamada à IA para apresentar essas boas-vindas. As tabelas parciais ficam em `i18nWelcome`, separadas de `i18nData`; assim não bloqueiam a tradução completa do aplicativo nem o uso de traduções já salvas depois da configuração.
+
 ## Identidade Kumbuka
 
 `SITE_NAME=Kumbuka` personaliza o nome de apresentação do MCP e das prévias de compartilhamento. No navegador, `brandName`, `brandId` e `logoSrc` em `public/js/config.js` controlam o cabeçalho, o título, textos da interface e nomes dos arquivos exportados. A marca original permanece como crédito na tela Sobre e na referência do código-fonte. O e-mail de suporte do autor original não é apresentado como suporte desta instalação.

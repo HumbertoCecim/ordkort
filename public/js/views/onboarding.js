@@ -28,14 +28,14 @@
   A.views.onboarding = {
     render(root) {
       const inv = invited();
-      const st = { step: 0, native: inv.native || guess(), target: null, level: 'A1', topics: new Set(['greetings', 'core', 'numbers']) };
+      const st = { step: 0, native: inv.native || guess(), ui: A.i18n.initialLanguage(inv.native ? [inv.native] : undefined), target: null, level: 'A1', topics: new Set(['greetings', 'core', 'numbers']) };
       if (inv.target && inv.target !== st.native) st.target = inv.target;
       if (inv.topic) st.topics = new Set([inv.topic, 'greetings', 'core']);
-      A.i18n.setRuntime(st.native);
+      A.i18n.setRuntime(st.ui);
       A.applyLang();
 
       const draw = () => {
-        A.i18n.setRuntime(st.native);
+        A.i18n.setRuntime(st.ui);
         A.applyLang();
         root.replaceChildren(h('div', { class: 'onb' },
           h('div', { class: 'onb-top' },
@@ -107,7 +107,7 @@
         () => h('section', { class: 'onb-step' },
           h('h2', { class: 'display sm' }, t('onb.native')),
           h('p', { class: 'muted' }, t('onb.native_hint')),
-          langGrid(null, (c) => { st.native = c; if (st.target === c) st.target = null; st.step = st.target ? 3 : 2; draw(); }, st.native, A.config.preferredNativeLanguages),
+          langGrid(null, (c) => { st.native = c; st.ui = A.i18n.initialLanguage([c]); if (st.target === c) st.target = null; st.step = st.target ? 3 : 2; draw(); }, st.native, A.config.preferredNativeLanguages),
           back()),
 
         () => h('section', { class: 'onb-step' },

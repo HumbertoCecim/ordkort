@@ -9,6 +9,7 @@ export const APP_SCRIPTS = [
   'js/config.js',
   'js/langs.js',
   'js/i18n/en.js',
+  'js/i18n/welcome.js',
   'js/i18n/ru.js',
   'js/i18n/uk.js',
   'js/i18n/nb.js',

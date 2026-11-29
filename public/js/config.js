@@ -16,6 +16,7 @@ App.config = {
   uiVersion: 9,                // bump when UI strings change, so machine-translated UIs are rebuilt
   featuredLanguages: ['ny', 'ts'], // shown first; the full language catalog remains available
   preferredNativeLanguages: ['pt', 'en', 'es'], // first choices for the language the learner already knows
+  defaultUiLanguage: 'pt', // first-visit fallback when none of the browser's languages has welcome copy
   repoUrl: 'https://github.com/HumbertoCecim/ordkort', // source for this self-host, including its deployment changes
   mail: '', // this self-host does not use the upstream project's support mailbox
   mails: null,

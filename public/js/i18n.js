@@ -3,6 +3,7 @@
 (() => {
   const A = window.App;
   const D = (A.i18nData ||= {});
+  const W = (A.i18nWelcome ||= {}); // partial first-visit copy; never counts as a complete translation
   const extra = {};
   const rules = {};
   let runtime = null;
@@ -10,9 +11,20 @@
 
   function lang() {
     const s = A.store?.settings;
-    return runtime || (s && (s.ui || s.native)) || 'en';
+    return runtime || (s && (s.ui || s.native)) || initialLanguage();
   }
   const table = (l) => D[l] || (l === 'nn' ? D.nb : null) || extra[l] || null;
+  function initialLanguage(locales) {
+    const nav = globalThis.navigator;
+    const choices = locales || (nav?.languages?.length ? nav.languages : [nav?.language]);
+    for (const locale of choices) {
+      const base = String(locale || '').toLowerCase().replace('_', '-').split('-')[0];
+      const code = base === 'no' ? 'nb' : base;
+      if (table(code) || W[code]) return code;
+    }
+    const fallback = A.config?.defaultUiLanguage || 'pt';
+    return table(fallback) || W[fallback] ? fallback : 'en';
+  }
   const fmt = (s, vars) => (vars ? String(s).replace(/\{(\w+)\}/g, (m, k) => (vars[k] ?? m)) : String(s));
   // Adapt interface copy before interpolating personal text; saved translations stay intact.
   function branded(s, key) {
@@ -25,8 +37,8 @@
   }
 
   function t(key, vars) {
-    const tb = table(lang());
-    return fmt(branded(tb?.[key] ?? D.en?.[key] ?? key, key), vars);
+    const l = lang(), tb = table(l);
+    return fmt(branded(tb?.[key] ?? W[l]?.[key] ?? D.en?.[key] ?? key, key), vars);
   }
 
   function rule(l, n) {
@@ -36,6 +48,7 @@
     const l = lang();
     const tb = table(l);
     let s = tb && (tb[`${key}_${rule(l, n)}`] ?? tb[`${key}_other`]);
+    if (s == null) s = W[l]?.[`${key}_${rule(l, n)}`] ?? W[l]?.[`${key}_other`];
     if (s == null) s = D.en[`${key}_${rule('en', n)}`] ?? D.en[`${key}_other`] ?? key;
     return fmt(branded(s, key), { ...vars, n });
   }
@@ -144,9 +157,9 @@
   }
 
   // a string in a given language if there is a table for it, else in the interface language
-  const tIn = (l, key) => fmt(branded(table(l)?.[key] ?? t(key), key));
+  const tIn = (l, key) => fmt(branded(table(l)?.[key] ?? W[l]?.[key] ?? t(key), key));
 
   A.t = t;
   A.tn = tn;
-  A.i18n = { lang, ensure, tIn, setRuntime: (l) => { runtime = l; }, has: (l) => !!table(l) };
+  A.i18n = { lang, initialLanguage, ensure, tIn, setRuntime: (l) => { runtime = l; }, has: (l) => !!table(l) };
 })();
