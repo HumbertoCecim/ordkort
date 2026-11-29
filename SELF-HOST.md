@@ -73,6 +73,8 @@ Limitação do mecanismo original: o histórico detalhado de respostas da store 
 
 Todos os demais idiomas, incluindo polonês, continuam disponíveis. A busca também reconhece “xichangana”, “changana”, “nyanja” e “chinyanja”. Para destacar outro idioma do catálogo, acrescentar seu código a `featuredLanguages` e publicar normalmente o Worker; não há cadastro ou banco novo. Essa preferência controla somente a apresentação: não acrescenta um provedor de voz nem garante qualidade regional de geração para outro idioma.
 
+`preferredNativeLanguages: ['pt', 'en', 'es']` coloca português, inglês e espanhol primeiro na escolha do idioma conhecido, tanto na configuração inicial quanto nas Definições. A ordem é independente dos idiomas de estudo em destaque e não muda o idioma já escolhido.
+
 ## Verificação após deploy
 
 1. Abrir o site e conferir a resposta de `/api/limits`.

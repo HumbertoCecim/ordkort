@@ -107,7 +107,7 @@
         () => h('section', { class: 'onb-step' },
           h('h2', { class: 'display sm' }, t('onb.native')),
           h('p', { class: 'muted' }, t('onb.native_hint')),
-          langGrid(null, (c) => { st.native = c; if (st.target === c) st.target = null; st.step = st.target ? 3 : 2; draw(); }, st.native),
+          langGrid(null, (c) => { st.native = c; if (st.target === c) st.target = null; st.step = st.target ? 3 : 2; draw(); }, st.native, A.config.preferredNativeLanguages),
           back()),
 
         () => h('section', { class: 'onb-step' },

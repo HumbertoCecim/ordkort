@@ -12,6 +12,7 @@ App.config = {
   cacheLimit: 300,
   uiVersion: 9,                // bump when UI strings change, so machine-translated UIs are rebuilt
   featuredLanguages: ['ny', 'ts'], // shown first; the full language catalog remains available
+  preferredNativeLanguages: ['pt', 'en', 'es'], // first choices for the language the learner already knows
   repoUrl: 'https://github.com/HumbertoCecim/ordkort', // source for this self-host, including its deployment changes
   mail: 'hei@ordkort.com', // questions and help: Email Routing hands the letters to the Worker (src/mail.js)
   mails: ['hei@ordkort.com', 'post@ordkort.com', 'help@ordkort.com', 'support@ordkort.com'], // every address, named on the About page so nobody mistakes a real one for a fake

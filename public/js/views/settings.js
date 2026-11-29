@@ -197,6 +197,7 @@
         h('div', { class: 'set-grid' }, col(
           at(1, card(t('set.languages'),
             row(t('set.native'), t('set.native_hint'), A.langSelect(s.native, {
+              preferred: A.config.preferredNativeLanguages,
               onChange: async (v) => {
                 if (v === s.target) { A.toast(t('set.same_lang'), 'error'); A.route(); return; }
                 A.store.set({ native: v });
