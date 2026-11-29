@@ -16,6 +16,7 @@
 import { cacheGet, cacheSet } from '../core/db.js';
 import { takeSimple } from '../core/limits.js';
 import { HttpError, json, readJSON, readBytes, str, sha256, UA } from '../core/util.js';
+import { siteURL } from '../core/site.js';
 
 const MONTH = 30 * 864e5;
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -215,17 +216,16 @@ function withPixabay(base, px) {
    At the Worker's spare address (workers.dev) the site's page asks across origins, so its Origin is the site: a
    picture on the page cannot load from there at all (CSP img-src), and the script needs no header (no preflight). */
 const PROXY_HEADER = 'X-Requested-With';
-const SITE = 'https://ordkort.com';
-const fromScript = (request) => request.headers.get(PROXY_HEADER) === 'ordkort'
+const fromScript = (request, site) => request.headers.get(PROXY_HEADER) === 'ordkort'
   || request.headers.get('Sec-Fetch-Dest') === 'empty'
-  || (request.headers.get('Origin') === SITE && new URL(request.url).origin !== SITE);
+  || (request.headers.get('Origin') === site && new URL(request.url).origin !== site);
 
 export async function proxy(request, env, key) {
   const u = new URL(request.url).searchParams.get('u') || '';
   let target;
   try { target = new URL(u); } catch { throw new HttpError(400, 'bad_url'); }
   if (target.protocol !== 'https:' || target.username || target.password) throw new HttpError(400, 'bad_url');
-  if (!fromScript(request)) throw new HttpError(403, 'script_only');
+  if (!fromScript(request, siteURL(env))) throw new HttpError(403, 'script_only');
   await takeSimple(env, 'img', key, 300, 36e5);
   // a Pixabay picture is kept by its page: the address of the picture itself changes every day
   const px = PX_PAGE.exec(target.href);

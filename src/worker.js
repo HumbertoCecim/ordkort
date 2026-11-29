@@ -14,15 +14,14 @@ import * as mcp from './mcp.js';
 import * as preview from './decks/preview.js';
 import { warmOne } from './ai/warm.js';
 import * as mail from './mail.js';
+import { siteURL } from './core/site.js';
 
 const DAILY = '17 3 * * *'; // the daily cron in wrangler.jsonc; the other one fills the word bank
 
 /* The site's own pages may ask the API at another address of this Worker (its workers.dev one, public/js/config.js
    spareApi) when a network blocks ordkort.com on the way: a school's filter answers DNS for the site with its own
    address, while workers.dev still gets through. Only the site's pages, and only to read what they need. */
-const SITE = 'https://ordkort.com';
 const CORS = {
-  'Access-Control-Allow-Origin': SITE,
   'Access-Control-Expose-Headers': 'X-AI-Left, X-AI-Limit, X-UI-Parts, X-Cache, X-Voice-By, CF-Ray',
   Vary: 'Origin',
 };
@@ -32,8 +31,9 @@ const PREFLIGHT = {
   'Access-Control-Allow-Headers': 'Content-Type, X-Sync-Token, X-Lib-Token, X-Requested-With',
   'Access-Control-Max-Age': '86400',
 };
-function forSite(res) {
+function forSite(res, site) {
   const out = new Response(res.body, res);
+  out.headers.set('Access-Control-Allow-Origin', site);
   for (const [k, v] of Object.entries(CORS)) out.headers.set(k, v);
   return out;
 }
@@ -58,7 +58,7 @@ async function route(request, env, url) {
   try {
     // our own site only (at any address of this Worker): other pages cannot spend limits on a visitor's behalf
     const origin = request.headers.get('Origin');
-    if (origin && origin !== url.origin && origin !== SITE) throw new HttpError(403, 'origin');
+    if (origin && origin !== url.origin && origin !== siteURL(env)) throw new HttpError(403, 'origin');
     if (request.method !== 'GET' && !String(request.headers.get('Content-Type') || '').startsWith('application/json')
       && request.method !== 'DELETE') throw new HttpError(415, 'json_only');
 
@@ -125,7 +125,7 @@ export default {
     // how AI clients find the MCP server: a catalog of what the site offers agents, and the server's card
     if (url.pathname === '/.well-known/ai-catalog.json' || url.pathname === '/mcp/server-card') {
       if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
-      const body = url.pathname === '/mcp/server-card' ? mcp.serverCard() : mcp.aiCatalog();
+      const body = url.pathname === '/mcp/server-card' ? mcp.serverCard(env) : mcp.aiCatalog(env);
       return new Response(request.method === 'HEAD' ? null : JSON.stringify(body, null, 2), {
         headers: {
           'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=3600',
@@ -150,10 +150,11 @@ export default {
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
 
     // the site's page at another address of this Worker: answered with CORS, the browser asks first for anything but GET
-    const fromSite = request.headers.get('Origin') === SITE && url.origin !== SITE;
-    if (request.method === 'OPTIONS') return fromSite ? new Response(null, { status: 204, headers: PREFLIGHT }) : errorResponse(new HttpError(403, 'origin'));
+    const site = siteURL(env);
+    const fromSite = request.headers.get('Origin') === site && url.origin !== site;
+    if (request.method === 'OPTIONS') return fromSite ? new Response(null, { status: 204, headers: { ...PREFLIGHT, 'Access-Control-Allow-Origin': site } }) : errorResponse(new HttpError(403, 'origin'));
     const res = await route(request, env, url);
-    return fromSite ? forSite(res) : res;
+    return fromSite ? forSite(res, site) : res;
   },
 
   // once a day: delete expired counters and codes, and long-abandoned copies;

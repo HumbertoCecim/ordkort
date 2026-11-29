@@ -9,8 +9,8 @@
    the share) as a picture that link previews can load. */
 import { App } from '../core/shared.js';
 import { isCode } from '../core/util.js';
+import { siteURL } from '../core/site.js';
 
-const SITE = 'https://ordkort.com';
 const ROUTE = /^\/(s|look)\/([0-9A-Z]{8})(\/cover)?\/?$/;
 export const match = (path) => ROUTE.exec(path);
 
@@ -31,7 +31,8 @@ const plain = (s, max) => {
 };
 
 // what the preview says: { title, description, image, alt }
-export function describe(kind, id, d) {
+export function describe(kind, id, d, env) {
+  const SITE = siteURL(env);
   if (kind === 'look' || d.kind === 'look') {
     const name = plain(d.name, 80) || 'Ordkort';
     return { title: `🎨 ${name} — a look for Ordkort`, description: LOOK, image: `${SITE}/og.jpg`, alt: name };
@@ -72,8 +73,8 @@ export async function page(request, env, [, kind, id, isCover]) {
   const app = await env.ASSETS.fetch(new Request(new URL('/', request.url))); // never a 304: its body is rewritten
   const d = await shareOf(env, id).catch(() => null);
   // an unknown or expired code: the app itself says so (#/s/ID shows "gone")
-  const p = d ? describe(kind, id, d) : null;
-  const url = `${SITE}/${kind}/${id}`;
+  const p = d ? describe(kind, id, d, env) : null;
+  const url = `${siteURL(env)}/${kind}/${id}`;
   let rw = new HTMLRewriter()
     .on('head', { element: (el) => el.prepend('<meta name="robots" content="noindex">\n  ', { html: true }) })
     // the page names its own files relative to "/" (css/style.css), and <base> is off by the CSP (base-uri 'none')

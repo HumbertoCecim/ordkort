@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ordkort",
+  "account_id": "51ec82fba4643fc13ad6dc7a7d6057eb",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "build": { "command": "node scripts/build.mjs" },
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/mcp", "/mcp/*", "/s/*", "/look/*", "/.well-known/ai-catalog.json", "/.well-known/mcp-registry-auth"]
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "ordkort", "database_id": "ffc586e6-276a-4a19-9abd-a0ce2e3be521" }
+  ],
+  "ai": { "binding": "AI", "remote": true },
+  "triggers": { "crons": ["17 3 * * *", "*/15 * * * *"] },
+  "observability": { "enabled": false },
+  "vars": {
+    "SITE_URL": "https://ordkort.humbertocljunior.workers.dev",
+    "AI_PER_HOUR": "40",
+    "AI_PER_DAY": "120",
+    "AI_DAILY_BUDGET": "250",
+    "AI_SHARED_TIMES": "1",
+    "PAID_DAILY_TOKENS": "0",
+    "WARM_PER_DAY": "0",
+    "STORE_PER_DAY_MB": "25",
+    "STORE_SITE_DAY_MB": "50",
+    "GUARD_PER_DAY": "20",
+    "GUARD_SITE_DAY": "40",
+    "TTS_DAILY_CHARS": "1000"
+  }
+}

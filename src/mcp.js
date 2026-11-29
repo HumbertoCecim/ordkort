@@ -11,8 +11,9 @@ import { HttpError, str, arr, int, readText } from './core/util.js';
 import { bankWords, verified } from './ai/routes.js';
 import { cleanDeck, storeShare } from './decks/share.js';
 import * as images from './sources/images.js';
+import { DEFAULT_SITE_URL, siteURL } from './core/site.js';
 
-const SITE = 'https://ordkort.com';
+const SITE = DEFAULT_SITE_URL;
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1'];
 const MAX_BODY = 600000;
@@ -402,7 +403,7 @@ async function callTool(name, a, env, key) {
     } catch (e) { return fail(e.code === 'empty' ? 'The deck has no cards with both a term and a translation.' : `Cannot make that deck: ${e.code || e.message}. Check the language codes.`); }
     await takeSimple(env, 'share', key, 20, 36e5);
     const id = await storeShare(env, key, deck);
-    const url = `${SITE}/s/${id}`; // its own address: chat apps show a preview of the deck (src/decks/preview.js)
+    const url = `${siteURL(env)}/s/${id}`; // its own address: chat apps show a preview of the deck (src/decks/preview.js)
     return text(`The deck "${deck.title}" (${deck.words.length} cards) is ready. Opening this link adds it to the person's cards: ${url}\n${POWERED}`, { url, cards: deck.words.length });
   }
   if (name === 'create_design') {
@@ -415,7 +416,7 @@ async function callTool(name, a, env, key) {
     // a link is kept for a year: the same small hourly allowance as decks shared from the site
     await takeSimple(env, 'share', key, 20, 36e5);
     const id = await storeShare(env, key, look);
-    const url = `${SITE}/look/${id}`;
+    const url = `${siteURL(env)}/look/${id}`;
     const notes = designNotes(look);
     return text(`The look "${look.name}" is ready. Opening this link shows it and applies it if the person agrees: ${url}`
       + (notes.length ? `\n\nNotes (fix them with a new create_design if they matter):\n${notes.map((n) => '- ' + n).join('\n')}` : '')
@@ -432,7 +433,7 @@ async function answer(m, env, key) {
   switch (m.method) {
     case 'initialize': {
       const v = VERSIONS.includes(p.protocolVersion) ? p.protocolVersion : VERSIONS[0];
-      return ok({ protocolVersion: v, capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'ordkort', title: 'Ordkort', version: '1.0.0' }, instructions: INSTRUCTIONS });
+      return ok({ protocolVersion: v, capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'ordkort', title: 'Ordkort', version: '1.0.0' }, instructions: INSTRUCTIONS.replaceAll(SITE, siteURL(env)) });
     }
     case 'ping': return ok({});
     case 'tools/list': return ok({ tools: TOOLS });
@@ -455,7 +456,7 @@ const HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Cont
 
 export async function handle(request, env, key) {
   if (request.method !== 'POST') {
-    return new Response(JSON.stringify({ name: 'ordkort', mcp: `${SITE}/mcp`, transport: 'streamable-http', docs: 'https://github.com/silicq/ordkort#mcp' }), { status: 405, headers: { ...HEADERS, Allow: 'POST' } });
+    return new Response(JSON.stringify({ name: 'ordkort', mcp: `${siteURL(env)}/mcp`, transport: 'streamable-http', docs: 'https://github.com/silicq/ordkort#mcp' }), { status: 405, headers: { ...HEADERS, Allow: 'POST' } });
   }
   const raw = await readText(request, MAX_BODY).catch(() => null);
   if (raw === null) return new Response(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Too large' } }), { status: 413, headers: HEADERS });
@@ -475,18 +476,19 @@ export async function handle(request, env, key) {
    lists it, pointing at a server card at /mcp/server-card (the shape proposed for MCP server cards, SEP-2127: the
    proposal is not merged yet, so the card says only what /mcp itself answers). Both are made from TOOLS, so they
    never drift from what the server does. */
-export function serverCard() {
+export function serverCard(env) {
+  const site = siteURL(env);
   return {
     serverInfo: { name: 'ordkort', title: 'Ordkort', version: '1.0.0' },
     description: 'Make flashcard decks (with pictures) and card designs for Ordkort, a free vocabulary site with spaced '
       + 'repetition in 165 languages. Returns links the person opens to add them; it never sees anyone\'s cards.',
-    websiteUrl: SITE,
+    websiteUrl: site,
     documentationUrl: 'https://github.com/silicq/ordkort#mcp',
     protocolVersions: VERSIONS,
-    transport: { type: 'streamable-http', url: `${SITE}/mcp` },
+    transport: { type: 'streamable-http', url: `${site}/mcp` },
     authentication: { required: false },
     capabilities: { tools: { listChanged: false } },
-    instructions: INSTRUCTIONS,
+    instructions: INSTRUCTIONS.replaceAll(SITE, site),
     tools: TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations })),
   };
 }
@@ -494,7 +496,7 @@ export function serverCard() {
 // half never leaves the publisher's machine)
 export const REGISTRY_AUTH = 'v=MCPv1; k=ed25519; p=xnBXbvtS6/LtEMIhisb6Rl47Z/8UY1DqBpUCWMiI8g4=';
 
-export function aiCatalog() {
+export function aiCatalog(env) {
   return {
     specVersion: '1.0',
     entries: [{
@@ -502,7 +504,7 @@ export function aiCatalog() {
       displayName: 'Ordkort MCP server',
       description: 'Flashcard decks with pictures and card designs for Ordkort, as links to add them.',
       type: 'application/mcp-server-card+json',
-      url: `${SITE}/mcp/server-card`,
+      url: `${siteURL(env)}/mcp/server-card`,
       representativeQueries: [
         'Make me an A2 Norwegian deck about the kitchen with pictures',
         'Give me 30 common Spanish words for travelling as flashcards',

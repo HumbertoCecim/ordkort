@@ -119,6 +119,5 @@ test('every request to the API goes through the one client, the page may connect
   assert.deepEqual(direct, [], 'these ask /api/ by themselves and would not try the spare address');
   const csp = read('public/_headers').split('\n').find((l) => l.includes('Content-Security-Policy: default-src'));
   assert.match(csp.split('connect-src')[1].split(';')[0], new RegExp(SPARE.replace(/\./g, '\\.')));
-  assert.match(read('src/worker.js'), new RegExp(`const SITE = '${SITE}'`));
   assert.match(read('wrangler.jsonc'), /"workers_dev": true/);
 });

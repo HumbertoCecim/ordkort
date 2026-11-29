@@ -11,10 +11,18 @@ App.config = {
   syncKey: 'ordkort.sync.v1',    // sync secret — stays on this device, never goes into backups
   cacheLimit: 300,
   uiVersion: 9,                // bump when UI strings change, so machine-translated UIs are rebuilt
-  repoUrl: 'https://github.com/silicq/ordkort', // source code, linked from the About page
+  repoUrl: 'https://github.com/HumbertoCecim/ordkort', // source for this self-host, including its deployment changes
   mail: 'hei@ordkort.com', // questions and help: Email Routing hands the letters to the Worker (src/mail.js)
   mails: ['hei@ordkort.com', 'post@ordkort.com', 'help@ordkort.com', 'support@ordkort.com'], // every address, named on the About page so nobody mistakes a real one for a fake
   site: 'https://ordkort.com',
   // the same Worker at its workers.dev address: the site's pages ask there when a network blocks ordkort.com (js/ai.js)
   spareApi: 'https://ordkort.monkeyminiversion.workers.dev',
 };
+
+// A self-host owns its cards, shared links and API. Never send its fallback
+// requests to the upstream deployment when the local API cannot be reached.
+const origin = globalThis.location?.origin;
+if (origin && !['https://ordkort.com', 'https://www.ordkort.com', 'https://ordkort.monkeyminiversion.workers.dev'].includes(origin)) {
+  App.config.site = origin;
+  App.config.spareApi = '';
+}
