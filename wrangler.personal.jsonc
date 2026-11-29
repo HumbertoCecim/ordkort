@@ -20,6 +20,7 @@
   "observability": { "enabled": false },
   "vars": {
     "SITE_URL": "https://kumbuka.pages.dev",
+    "SITE_NAME": "Kumbuka",
     "AI_PER_HOUR": "40",
     "AI_PER_DAY": "120",
     "AI_DAILY_BUDGET": "250",

@@ -75,6 +75,14 @@ Todos os demais idiomas, incluindo polonês, continuam disponíveis. A busca tam
 
 `preferredNativeLanguages: ['pt', 'en', 'es']` coloca português, inglês e espanhol primeiro na escolha do idioma conhecido, tanto na configuração inicial quanto nas Definições. A ordem é independente dos idiomas de estudo em destaque e não muda o idioma já escolhido.
 
+## Identidade Kumbuka
+
+`SITE_NAME=Kumbuka` personaliza o nome de apresentação do MCP e das prévias de compartilhamento. No navegador, `brandName`, `brandId` e `logoSrc` em `public/js/config.js` controlam o cabeçalho, o título, textos da interface e nomes dos arquivos exportados. A marca original permanece como crédito na tela Sobre e na referência do código-fonte. O e-mail de suporte do autor original não é apresentado como suporte desta instalação.
+
+O logo fornecido pelo usuário originou o símbolo transparente `public/brand/kumbuka-symbol.png`, preparado com edição de imagem. Os arquivos menores, ícones do app e imagem de compartilhamento estão na mesma pasta; a imagem de compartilhamento preserva o logo completo fornecido. A licença original AGPL-3.0 e os links para o código-fonte permanecem.
+
+Identificadores técnicos existentes (`ordkort` no Worker, D1, IndexedDB, chaves locais, sincronização e nomes das ferramentas MCP) foram preservados. Não renomear esses identificadores para aplicar uma marca: isso separaria dados existentes ou quebraria clientes. A atualização do nome/ícone de uma PWA já instalada depende do navegador; reinstalar o atalho pode ser necessário depois de conferir backup/sincronização.
+
 ## Verificação após deploy
 
 1. Abrir o site e conferir a resposta de `/api/limits`.

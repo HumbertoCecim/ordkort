@@ -35,7 +35,7 @@ const blob = (n = 64) => Buffer.from(crypto.getRandomValues(new Uint8Array(n))).
 
 test('non-API paths go to the static files', async () => {
   const r = await harness.fetch(BASE + '/');
-  assert.match(await r.text(), /<title>Ordkort/);
+  assert.match(await r.text(), /<title>Kumbuka/);
 });
 
 test('other sites cannot call the API and bodies must be JSON', async () => {
@@ -323,7 +323,7 @@ test('a shared deck has its own address, and chat apps see what it is', async ()
   // an unknown code still opens the app, which says the deck is gone
   const gone = await harness.fetch(BASE + '/s/ZZZZZZZZ');
   assert.equal(gone.status, 200);
-  assert.match(await gone.text(), /og:title" content="Ordkort — learn any language/);
+  assert.match(await gone.text(), /og:title" content="Kumbuka — learn any language/);
 });
 
 test('MCP: AI clients can find the server through the ARD catalog and its card', async () => {

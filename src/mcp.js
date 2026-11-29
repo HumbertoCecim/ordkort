@@ -11,12 +11,15 @@ import { HttpError, str, arr, int, readText } from './core/util.js';
 import { bankWords, verified } from './ai/routes.js';
 import { cleanDeck, storeShare } from './decks/share.js';
 import * as images from './sources/images.js';
-import { DEFAULT_SITE_URL, siteURL } from './core/site.js';
+import { DEFAULT_SITE_URL, siteURL, siteName } from './core/site.js';
 
 const SITE = DEFAULT_SITE_URL;
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1'];
 const MAX_BODY = 600000;
+// Replace display prose only: lowercase protocol names, source URLs and credits
+// remain the upstream project's identifiers and attribution.
+const branded = (value, env) => value.replaceAll('Ordkort', () => siteName(env)).replaceAll(SITE, () => siteURL(env));
 
 const DESIGN_GUIDE = `# Designing a look for Ordkort
 
@@ -364,7 +367,7 @@ async function callTool(name, a, env, key) {
     const list = App.langs.list.map((l) => ({ code: l.code, name: l.en, native_name: l.name }));
     return text(list.map((l) => `${l.code} — ${l.name} (${l.native_name})`).join('\n'), { languages: list });
   }
-  if (name === 'design_guide') return text(DESIGN_GUIDE);
+  if (name === 'design_guide') return text(branded(DESIGN_GUIDE, env));
   if (name === 'list_topics') {
     const list = App.topics.list.map((t) => ({ id: t.id, name: t.en, group: t.group }));
     return text(list.map((t) => `${t.id} — ${t.name}`).join('\n'), { topics: list });
@@ -433,10 +436,10 @@ async function answer(m, env, key) {
   switch (m.method) {
     case 'initialize': {
       const v = VERSIONS.includes(p.protocolVersion) ? p.protocolVersion : VERSIONS[0];
-      return ok({ protocolVersion: v, capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'ordkort', title: 'Ordkort', version: '1.0.0' }, instructions: INSTRUCTIONS.replaceAll(SITE, siteURL(env)) });
+      return ok({ protocolVersion: v, capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'ordkort', title: siteName(env), version: '1.0.0' }, instructions: branded(INSTRUCTIONS, env) });
     }
     case 'ping': return ok({});
-    case 'tools/list': return ok({ tools: TOOLS });
+    case 'tools/list': return ok({ tools: TOOLS.map((tool) => ({ ...tool, description: branded(tool.description, env) })) });
     case 'tools/call': {
       if (!TOOLS.some((t) => t.name === p.name)) return err(-32602, `Unknown tool: ${p.name}`);
       try {
@@ -456,7 +459,7 @@ const HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Cont
 
 export async function handle(request, env, key) {
   if (request.method !== 'POST') {
-    return new Response(JSON.stringify({ name: 'ordkort', mcp: `${siteURL(env)}/mcp`, transport: 'streamable-http', docs: 'https://github.com/silicq/ordkort#mcp' }), { status: 405, headers: { ...HEADERS, Allow: 'POST' } });
+    return new Response(JSON.stringify({ name: 'ordkort', title: siteName(env), mcp: `${siteURL(env)}/mcp`, transport: 'streamable-http', docs: 'https://github.com/silicq/ordkort#mcp' }), { status: 405, headers: { ...HEADERS, Allow: 'POST' } });
   }
   const raw = await readText(request, MAX_BODY).catch(() => null);
   if (raw === null) return new Response(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Too large' } }), { status: 413, headers: HEADERS });
@@ -479,8 +482,8 @@ export async function handle(request, env, key) {
 export function serverCard(env) {
   const site = siteURL(env);
   return {
-    serverInfo: { name: 'ordkort', title: 'Ordkort', version: '1.0.0' },
-    description: 'Make flashcard decks (with pictures) and card designs for Ordkort, a free vocabulary site with spaced '
+    serverInfo: { name: 'ordkort', title: siteName(env), version: '1.0.0' },
+    description: `Make flashcard decks (with pictures) and card designs for ${siteName(env)}, a free vocabulary site with spaced `
       + 'repetition in 165 languages. Returns links the person opens to add them; it never sees anyone\'s cards.',
     websiteUrl: site,
     documentationUrl: 'https://github.com/silicq/ordkort#mcp',
@@ -488,8 +491,8 @@ export function serverCard(env) {
     transport: { type: 'streamable-http', url: `${site}/mcp` },
     authentication: { required: false },
     capabilities: { tools: { listChanged: false } },
-    instructions: INSTRUCTIONS.replaceAll(SITE, site),
-    tools: TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations })),
+    instructions: branded(INSTRUCTIONS, env),
+    tools: TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description: branded(description, env), inputSchema, annotations })),
   };
 }
 // proof for the official MCP Registry that whoever publishes com.ordkort/* holds this key (server.json; the private
@@ -501,8 +504,8 @@ export function aiCatalog(env) {
     specVersion: '1.0',
     entries: [{
       identifier: `urn:air:${new URL(siteURL(env)).hostname}:mcp:ordkort`,
-      displayName: 'Ordkort MCP server',
-      description: 'Flashcard decks with pictures and card designs for Ordkort, as links to add them.',
+      displayName: `${siteName(env)} MCP server`,
+      description: `Flashcard decks with pictures and card designs for ${siteName(env)}, as links to add them.`,
       type: 'application/mcp-server-card+json',
       url: `${siteURL(env)}/mcp/server-card`,
       representativeQueries: [

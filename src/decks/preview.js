@@ -9,7 +9,7 @@
    the share) as a picture that link previews can load. */
 import { App } from '../core/shared.js';
 import { isCode } from '../core/util.js';
-import { siteURL } from '../core/site.js';
+import { siteURL, siteName } from '../core/site.js';
 
 const ROUTE = /^\/(s|look)\/([0-9A-Z]{8})(\/cover)?\/?$/;
 export const match = (path) => ROUTE.exec(path);
@@ -23,7 +23,6 @@ const SAY = {
   ar: { n: (n) => `عدد الكلمات: ${n}`, tag: 'بطاقات مجانية مع التكرار المتباعد. افتح الرابط لإضافة المجموعة، بلا تسجيل.' },
   zh: { n: (n) => `${n} 个词`, tag: '免费的间隔重复卡片。打开链接即可添加卡组，无需注册。' },
 };
-const LOOK = 'A look for Ordkort flashcards: open the link to see it on a card and use it if you like it.';
 
 const plain = (s, max) => {
   const t = String(s || '').replace(/\{\{c?\d*:*([^{}:]*)[^{}]*\}\}/g, '$1').replace(/\s+/g, ' ').trim();
@@ -33,14 +32,15 @@ const plain = (s, max) => {
 // what the preview says: { title, description, image, alt }
 export function describe(kind, id, d, env) {
   const SITE = siteURL(env);
+  const brand = siteName(env);
   if (kind === 'look' || d.kind === 'look') {
-    const name = plain(d.name, 80) || 'Ordkort';
-    return { title: `🎨 ${name} — a look for Ordkort`, description: LOOK, image: `${SITE}/og.jpg`, alt: name };
+    const name = plain(d.name, 80) || brand;
+    return { title: `🎨 ${name} — a look for ${brand}`, description: `A look for ${brand} flashcards: open the link to see it on a card and use it if you like it.`, image: `${SITE}/og.jpg`, alt: name };
   }
   const say = SAY[d.native] || SAY.en;
   const words = Array.isArray(d.words) ? d.words : [];
   const pair = `${App.langs.name(d.target)} → ${App.langs.name(d.native)}`;
-  const title = plain(`${d.emoji ? d.emoji + ' ' : ''}${d.title || 'Ordkort'}`, 90);
+  const title = plain(`${d.emoji ? d.emoji + ' ' : ''}${d.title || brand}`, 90);
   const sample = words.slice(0, 6).map((w) => (w.tr ? `${plain(w.term, 40)} — ${plain(w.tr, 40)}` : plain(w.term, 60))).join(' · ');
   const picture = typeof d.cover === 'string' && d.cover.startsWith('data:image/') ? `${SITE}/s/${id}/cover`
     : typeof d.cover === 'string' && /^https:\/\//.test(d.cover) ? d.cover : `${SITE}/og.jpg`;
@@ -81,10 +81,11 @@ export async function page(request, env, [, kind, id, isCover]) {
     .on('link[href]', { element: (el) => { const v = el.getAttribute('href'); if (/^(css|js)\//.test(v)) el.setAttribute('href', '/' + v); } })
     .on('script[src]', { element: (el) => { const v = el.getAttribute('src'); if (/^js\//.test(v)) el.setAttribute('src', '/' + v); } })
     .on('link[rel="canonical"]', { element: (el) => el.setAttribute('href', url) })
+    .on('meta[property="og:site_name"]', { element: (el) => el.setAttribute('content', siteName(env)) })
     .on('meta[property="og:url"]', { element: (el) => el.setAttribute('content', url) });
   if (p) {
     const set = (sel, v) => { rw = rw.on(sel, { element: (el) => el.setAttribute('content', v) }); };
-    rw = rw.on('title', { element: (el) => el.setInnerContent(`${p.title} | Ordkort`) });
+    rw = rw.on('title', { element: (el) => el.setInnerContent(`${p.title} | ${siteName(env)}`) });
     set('meta[name="description"]', p.description);
     set('meta[property="og:title"]', p.title);
     set('meta[property="og:description"]', p.description);

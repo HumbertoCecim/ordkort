@@ -14,10 +14,19 @@
   }
   const table = (l) => D[l] || (l === 'nn' ? D.nb : null) || extra[l] || null;
   const fmt = (s, vars) => (vars ? String(s).replace(/\{(\w+)\}/g, (m, k) => (vars[k] ?? m)) : String(s));
+  // Adapt interface copy before interpolating personal text; saved translations stay intact.
+  function branded(s, key) {
+    if (!A.config?.brandName) return s;
+    let text = String(s).replace(/\bOrdkort\b/g, () => A.config.brandName);
+    if (['err.network', 'err.blocked', 'about.mcp_p', 'open.ph'].includes(key) && A.config.site) {
+      text = text.replaceAll('ordkort.com', new URL(A.config.site).host);
+    }
+    return text;
+  }
 
   function t(key, vars) {
     const tb = table(lang());
-    return fmt(tb?.[key] ?? D.en?.[key] ?? key, vars);
+    return fmt(branded(tb?.[key] ?? D.en?.[key] ?? key, key), vars);
   }
 
   function rule(l, n) {
@@ -28,7 +37,7 @@
     const tb = table(l);
     let s = tb && (tb[`${key}_${rule(l, n)}`] ?? tb[`${key}_other`]);
     if (s == null) s = D.en[`${key}_${rule('en', n)}`] ?? D.en[`${key}_other`] ?? key;
-    return fmt(s, { ...vars, n });
+    return fmt(branded(s, key), { ...vars, n });
   }
 
   /* AI translation of the interface for languages without a hand-made one */
@@ -135,7 +144,7 @@
   }
 
   // a string in a given language if there is a table for it, else in the interface language
-  const tIn = (l, key) => fmt(table(l)?.[key] ?? t(key));
+  const tIn = (l, key) => fmt(branded(table(l)?.[key] ?? t(key), key));
 
   A.t = t;
   A.tn = tn;

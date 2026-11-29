@@ -40,7 +40,7 @@
     }
     for (const k of Object.keys(media)) if (!media[k]) delete media[k];
     if (Object.keys(media).length) data.media = media;
-    A.download(`ordkort-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data));
+    A.download(`${A.config.brandId || 'ordkort'}-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data));
   }
 
   /* FSRS fitted to your own answers (js/fsrs.js): a button, what it found, and the way back to the defaults */
@@ -94,7 +94,7 @@
         h('ul', { class: 'about-links' },
           step('Claude', t('mcp.claude')),
           step('ChatGPT', t('mcp.chatgpt')),
-          step('Claude Code', h('code', null, `claude mcp add --transport http ordkort ${url}`)),
+          step('Claude Code', h('code', null, `claude mcp add --transport http ${A.config.brandId || 'ordkort'} ${url}`)),
           step(t('mcp.others'), t('mcp.others_how')))),
       h('p', { class: 'small' }, h('b', null, t('mcp.try'))),
       h('ul', { class: 'about-links' }, ['mcp.ex1', 'mcp.ex2', 'mcp.ex3'].map((k) => h('li', null, t(k)))),

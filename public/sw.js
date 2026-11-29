@@ -13,7 +13,8 @@ const CORE = [
   '/js/boot.js',
   '/js/bundle.js', // all scripts of the app in one file (scripts/bundle.mjs)
   '/manifest.webmanifest',
-  '/icons/icon-192.png',
+  '/brand/kumbuka-icon-192.png',
+  '/brand/kumbuka-mark.png',
 ];
 const TIMEOUT = 3500;
 const REMIND = 'ordkort-remind'; // the reminder plan the page keeps (js/remind.js): not the site's copy // on a very slow network fall back to the cached copy
@@ -79,7 +80,7 @@ async function remind() {
   if (self.navigator.setAppBadge) (n && p.on ? self.navigator.setAppBadge(n) : self.navigator.clearAppBadge()).catch(() => {});
   if (!p.on || !n || d.getHours() < p.hour || p.studied === day || p.shown === day) return;
   await c.put('/__remind', new Response(JSON.stringify({ ...p, shown: day }), { headers: { 'Content-Type': 'application/json' } }));
-  await self.registration.showNotification(String(p.title).replace('{n}', n), { body: p.body, icon: '/icons/icon-192.png', tag: 'ordkort-remind', data: '/#/' });
+  await self.registration.showNotification(String(p.title).replace('{n}', n), { body: p.body, icon: '/brand/kumbuka-icon-192.png', tag: 'ordkort-remind', data: '/#/' });
 }
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

@@ -1,4 +1,17 @@
-# Ordkort
+# Kumbuka
+
+Esta é a instalação pessoal Kumbuka, baseada no projeto Ordkort (AGPL-3.0).
+
+- Aplicativo: https://kumbuka.pages.dev/
+- MCP desta instalação: https://kumbuka.pages.dev/mcp
+- Código-fonte desta instalação: https://github.com/HumbertoCecim/ordkort
+- Idiomas em destaque: chichewa/nyanja (ny), xitsonga/xichangana (ts). O catálogo completo continua disponível.
+- Para idioma conhecido, português, inglês e espanhol aparecem primeiro.
+- Use os endpoints de Kumbuka acima para criar links e consultar o banco desta instalação.
+
+A documentação de referência do projeto original é preservada abaixo, com seus endereços e créditos de origem.
+
+## Ordkort — referência do projeto original
 
 > Ordkort (https://ordkort.com) is a free web app for learning vocabulary in 165 languages with flashcards and spaced repetition (FSRS). No ads, no account, no tracking; cards are stored in the browser. Open source under AGPL-3.0: https://github.com/silicq/ordkort
 

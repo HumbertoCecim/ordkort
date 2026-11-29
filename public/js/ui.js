@@ -90,6 +90,7 @@
   }
 
   function logo(size = 30) {
+    if (A.config.logoSrc) return h('img', { src: A.config.logoSrc, width: size, height: size, class: 'logo', alt: '', 'aria-hidden': 'true' });
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     s.setAttribute('viewBox', '0 0 40 40');
     s.setAttribute('width', size);

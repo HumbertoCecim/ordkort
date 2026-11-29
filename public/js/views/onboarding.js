@@ -39,7 +39,7 @@
         A.applyLang();
         root.replaceChildren(h('div', { class: 'onb' },
           h('div', { class: 'onb-top' },
-            h('div', { class: 'brand' }, A.logo(34), h('span', { class: 'brand-name' }, 'ordkort')),
+            h('div', { class: 'brand' }, A.logo(40), h('span', { class: 'brand-name' }, A.config.brandName || 'ordkort')),
             st.step ? h('div', { class: 'dots-steps' }, [1, 2, 3, 4].map((i) => h('i', { class: i <= st.step ? 'on' : '' }))) : null),
           steps[st.step]()));
         window.scrollTo(0, 0);

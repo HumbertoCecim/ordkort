@@ -34,7 +34,7 @@
     const ui = A.i18n.lang();
     document.documentElement.lang = ui;
     document.documentElement.dir = A.langs.rtl(ui) ? 'rtl' : 'ltr';
-    document.title = 'Ordkort — ' + t('meta.tagline');
+    document.title = (A.config.brandName || 'Ordkort') + ' — ' + t('meta.tagline');
   }
   A.applyTheme = applyTheme;
   A.applyLang = applyLang;
@@ -45,7 +45,7 @@
     const dueElsewhere = A.store.pairs().some((p) => p.target !== s.target && p.due);
     return h('header', { class: 'top' },
       h('div', { class: 'shell top-in' },
-        h('a', { class: 'brand', href: '#/', 'aria-label': 'Ordkort' }, A.logo(32), h('span', { class: 'brand-name' }, 'ordkort')),
+        h('a', { class: 'brand', href: '#/', 'aria-label': A.config.brandName || 'Ordkort' }, A.logo(36), h('span', { class: 'brand-name' }, A.config.brandName || 'ordkort')),
         h('nav', { class: 'tabs', 'aria-label': t('nav.main') },
           NAV.map((n) => h('a', { href: n.href, class: 'tab' + (n.id === active ? ' active' : ''), 'aria-current': n.id === active ? 'page' : null },
             icon(n.icon), h('span', null, t(n.label))))),
@@ -71,7 +71,7 @@
       h('span', null, t('foot.local')),
       h('span', { class: 'foot-links' },
         h('a', { href: '#/about' }, t('foot.about')),
-        h('a', { href: `/${SITE_PAGES.includes(ui) ? ui : 'en'}/` }, t('foot.site')),
+        h('a', { href: A.config.brandName ? '#/about' : `/${SITE_PAGES.includes(ui) ? ui : 'en'}/` }, t('foot.site')),
         h('a', { href: 'https://ordbokene.no', target: '_blank', rel: 'noopener' }, 'ordbokene.no'),
         h('a', { href: 'https://lexin.oslomet.no', target: '_blank', rel: 'noopener' }, 'Lexin'),
         h('a', { href: '#/settings' }, t('nav.settings'))));
@@ -134,7 +134,7 @@
     if (!A.store.ready && OPEN_BEFORE_SETUP.includes(name)) {
       document.body.className = 'onboarding-mode view-' + name;
       const main = h('main', { class: 'shell main' });
-      app.replaceChildren(h('div', { class: 'shell onb-top' }, h('a', { class: 'brand', href: '#/' }, A.logo(32), h('span', { class: 'brand-name' }, 'ordkort'))), main);
+      app.replaceChildren(h('div', { class: 'shell onb-top' }, h('a', { class: 'brand', href: '#/' }, A.logo(36), h('span', { class: 'brand-name' }, A.config.brandName || 'ordkort'))), main);
       current = { view: A.views[name], name, params, query, main };
       A.views[name].render(main, params, query);
       window.scrollTo(0, 0);

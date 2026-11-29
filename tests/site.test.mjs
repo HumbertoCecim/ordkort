@@ -127,20 +127,22 @@ test('the pages about the site are up to date, linked to each other and readable
     // search engines cut or ignore longer titles (Bing: over 70 characters)
     assert.ok(title.length <= 70 && desc.length >= 70 && desc.length <= 200, `${code}: title ${title.length}, description ${desc.length}`);
   }
-  // the app's page has a real <h1> and links to these pages in its source, for crawlers without JavaScript
+  // The personal app has its own identity and source link even without JavaScript.
   const app = read('public/index.html');
-  assert.match(app, /<div id="app">\s*<!--[^>]*-->\s*<main class="static-intro"[^>]*>\s*<h1>[^<]+<\/h1>[\s\S]*href="\/ru\/"[\s\S]*<\/main>\s*<\/div>/);
+  assert.match(app, /<div id="app">\s*<!--[^>]*-->\s*<main class="static-intro"[^>]*>\s*<h1>Kumbuka[^<]+<\/h1>[\s\S]*href="https:\/\/github.com\/HumbertoCecim\/ordkort"[\s\S]*<\/main>\s*<\/div>/);
   assert.ok(app.indexOf('js/boot.js') < app.indexOf('<body>'), 'the page is marked before the description could be drawn');
   assert.match(read('public/js/boot.js'), /classList\.add\('js'\)/);
   assert.match(read('public/css/style.css'), /\.js \.static-intro \{ display: none; \}/);
   assert.ok(app.match(/<title>([^<]+)<\/title>/)[1].length <= 70);
   assert.match(read('public/robots.txt'), /Sitemap: https:\/\/ordkort\.com\/sitemap\.xml/);
-  // the app's own schema: the app, its page, and the site and publisher it points to, the same as the generated pages
+  // The personal app names its own site and credits the original code without claiming its publisher.
   const appLd = JSON.parse(app.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])['@graph'];
-  assert.equal(appLd[1]['@type'], 'WebPage');
-  assert.equal(appLd[1].about['@id'], `${SITE}/#app`);
-  assert.deepEqual(appLd.slice(2), L.SITE_NODES, 'public/index.html: the WebSite and Organization nodes as in scripts/landing.mjs');
-  assert.equal(appLd[0].provider['@id'], `${SITE}/#org`);
+  assert.equal(appLd[0].name, 'Kumbuka');
+  assert.equal(appLd[0].url, 'https://kumbuka.pages.dev/');
+  assert.equal(appLd[0].license, 'https://www.gnu.org/licenses/agpl-3.0.html');
+  assert.equal(appLd[0].isBasedOn.codeRepository, 'https://github.com/silicq/ordkort');
+  assert.equal(appLd[1]['@type'], 'WebSite');
+  assert.equal(appLd[1].url, appLd[0].url);
 });
 
 test('no topic address is taken by the flashcards page', () => {
@@ -497,9 +499,8 @@ test('the static pages stay out of the offline cache, and the Worker still runs 
   for (const [code, learn] of [['en', 'norwegian'], ['ru', 'norvezhskij'], ['uk', 'norvezka'], ['nb', 'norsk']]) {
     const html = read(`public/${code}/index.html`);
     assert.ok(html.includes(`href="/${code}/${learn}/"`) && html.includes(`href="/${code}/ordbok/nb/"`), `${code}: links to the hubs`);
-    // so does the app's own page (its text for crawlers) and llms.txt
+    // The self-host preserves upstream documentation and the static hubs themselves.
     for (const hub of [`/${code}/${learn}/`, `/${code}/ordbok/nb/`]) {
-      assert.ok(read('public/index.html').includes(`href="${hub}"`), `index.html → ${hub}`);
       assert.ok(read('public/llms.txt').includes(`https://ordkort.com${hub}`), `llms.txt → ${hub}`);
       assert.ok(built.pages.has(fileOf(hub)), `${hub} is a page`);
     }

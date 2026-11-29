@@ -231,7 +231,7 @@
           if (blob) media.set(c.img, new Uint8Array(await blob.arrayBuffer()));
         }
         n += cards.length;
-        groups.push({ name: ['Ordkort', A.langs.name(s.target), A.deckTitle(dk)].map((x) => String(x).replace(/::/g, ':')).join('::'), cards });
+        groups.push({ name: [A.config.brandName || 'Ordkort', A.langs.name(s.target), A.deckTitle(dk)].map((x) => String(x).replace(/::/g, ':')).join('::'), cards });
       }
       const bytes = await A.apkg.write(groups, media, { SQL: d.SQL });
       A.download(file + '.apkg', bytes, 'application/octet-stream');
@@ -242,8 +242,8 @@
     }
   }
   const slug = (x) => String(x).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'deck';
-  const exportDeck = (d) => exportDecks([d], 'ordkort-' + slug(A.deckTitle(d)));
-  const exportAll = () => exportDecks(A.store.decks(), `ordkort-${A.store.settings.target}-${new Date().toISOString().slice(0, 10)}`);
+  const exportDeck = (d) => exportDecks([d], (A.config.brandId || 'ordkort') + '-' + slug(A.deckTitle(d)));
+  const exportAll = () => exportDecks(A.store.decks(), `${A.config.brandId || 'ordkort'}-${A.store.settings.target}-${new Date().toISOString().slice(0, 10)}`);
 
   A.anki = { pick, open, exportDeck, exportAll, _test: { add } };
 })();

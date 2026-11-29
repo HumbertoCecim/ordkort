@@ -478,8 +478,9 @@ select option, select optgroup { background-color: var(--card); color: var(--ink
 }
 .top-in { display: flex; align-items: center; gap: 18px; height: 68px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; }
-.brand-name { font: 700 25px/1 var(--font-serif); letter-spacing: -0.035em; }
+.brand-name { font: 750 25px/1 var(--font-ui); letter-spacing: -0.04em; }
 .logo { transform: rotate(-4deg); transition: transform 0.3s; }
+img.logo { object-fit: contain; flex-shrink: 0; background: #fff9ef; border-radius: 9px; transform: none; }
 .brand:hover .logo { transform: rotate(4deg) scale(1.05); }
 
 .tabs {

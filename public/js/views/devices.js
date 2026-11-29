@@ -127,7 +127,7 @@
     copy.addEventListener('click', () => navigator.clipboard?.writeText(key).then(() => A.toast(t('sync.copied'))));
     const save = h('button', { class: 'btn btn-ghost btn-sm', type: 'button' }, icon('download', 16), t('sync.download_key'));
     save.addEventListener('click', () => {
-      const text = `Ordkort — ${t('sync.key_title')}
+      const text = `${A.config.brandName || 'Ordkort'} — ${t('sync.key_title')}
 
 ${key}
 
@@ -135,7 +135,7 @@ ${t('sync.key_text')}
 ${location.origin}
 `;
       const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-      const a = h('a', { href: url, download: 'ordkort-recovery-key.txt' });
+      const a = h('a', { href: url, download: `${A.config.brandId || 'ordkort'}-recovery-key.txt` });
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
