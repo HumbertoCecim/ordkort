@@ -1,14 +1,17 @@
 # Instalação pessoal do Ordkort
 
-Site: https://ordkort.humbertocljunior.workers.dev/
+Site: https://missanga.pages.dev/
 
-Servidor MCP: https://ordkort.humbertocljunior.workers.dev/mcp
+Servidor MCP: https://missanga.pages.dev/mcp
+
+Endereço anterior, mantido acessível para compatibilidade e transferência dos estudos: https://ordkort.humbertocljunior.workers.dev/ .
 
 Código original: https://github.com/silicq/ordkort . A licença AGPL-3.0 e os créditos originais permanecem no repositório. Este fork contém os pequenos ajustes de origem necessários para a instalação pessoal.
 
 ## Arquitetura
 
 - Um Worker serve os arquivos estáticos e as APIs originais do projeto.
+- O Pages `missanga` encaminha as requisições por um Service Binding para esse mesmo Worker. Não mantém outra cópia do app, dos Secrets ou do D1. Uma atualização normal do Worker aparece também no endereço Pages; não é necessário republicar o Pages a cada atualização do app.
 - O binding `DB` aponta exclusivamente para o D1 `ordkort`. O schema original é inicializado pela primeira chamada à API, sem migração dos bancos EdgeEver/Kody.
 - Cartões, progresso e preferências ficam no IndexedDB do navegador. A sincronização opcional entre dispositivos guarda conteúdo cifrado no D1.
 - A geração textual usa uma chave Groq ou Gemini nos Secrets do Worker. O binding Workers AI é usado para voz sintética; não gera os cartões de texto neste projeto. Esta instalação usa Aura-2 em inglês, em vez do MeloTTS retirado de serviço em 20/11/2026. Outros idiomas continuam podendo usar gravações de dicionário ou a voz do dispositivo.
@@ -41,6 +44,28 @@ npx wrangler deploy --config wrangler.personal.jsonc
 ```
 
 Secrets são cadastrados separadamente, pelo dashboard ou `wrangler secret put --config wrangler.personal.jsonc`. Não incluir chaves em arquivos versionados. Uma chave `GEMINI_API_KEY` ou `GROQ_API_KEY` válida basta para a geração textual; `IP_SALT` e `ADMIN_TOKEN` são dedicados à instalação.
+
+O encaminhamento do endereço Pages fica em `deploy/pages/`. Só precisa ser publicado novamente se sua configuração ou seu pequeno Worker mudar:
+
+```sh
+cd deploy/pages
+npx wrangler pages deploy --branch main
+```
+
+O Service Binding `ORDKORT` aponta para o serviço `ordkort`. Ele atende o site, arquivos estáticos, `/api/*`, `/mcp`, `/s/*` e `/look/*`, sem redirecionar a barra de endereço. `SITE_URL` do Worker passa a ser `https://missanga.pages.dev`, inclusive para links criados pelo MCP. O endpoint antigo continua funcionando e gera links novos no endereço principal.
+
+## Transferir estudos do endereço antigo
+
+O armazenamento do navegador é separado por origem. Abrir `missanga.pages.dev` não transfere automaticamente os dados locais do endereço anterior. Nenhum redirecionamento foi instalado no endereço antigo, para preservar o acesso a esses dados.
+
+1. No endereço antigo, exportar um backup nas Definições e conferir que a sincronização terminou.
+2. Usar a opção de vincular dispositivos no endereço antigo para gerar um código. No endereço novo, inserir esse código manualmente na opção de vinculação; o QR/link gerado no endereço antigo continuaria abrindo o endereço antigo.
+3. Conferir os baralhos, cartões, agendamentos, estatísticas diárias e mídias no endereço novo. Uma chave de recuperação existente também permite entrar na mesma cópia sincronizada.
+4. Instalar o app pelo novo endereço, caso desejado; o ícone instalado anteriormente continua ligado ao endereço antigo. Atualizar os clientes MCP para o novo endpoint quando conveniente.
+
+Como alternativa, importar o backup JSON no endereço novo ainda vazio. Essa importação substitui os dados locais e não inclui a chave da sincronização; não deve ser feita por cima de estudos novos sem conferência.
+
+Limitação do mecanismo original: o histórico detalhado de respostas da store IndexedDB `log` não entra na sincronização nem no backup JSON. Os cartões mantêm seu progresso/agendamento e as estatísticas diárias são transferidas. O endereço antigo continua disponível para consultar seu histórico local detalhado. Não foi acrescentado um mecanismo novo de migração nesta mudança de endereço.
 
 ## Verificação após deploy
 
