@@ -59,7 +59,7 @@
     if (!n) return;
     await write({ ...plan, shown: day });
     const reg = await navigator.serviceWorker.ready;
-    reg.showNotification(plan.title.replace('{n}', n), { body: plan.body, icon: '/icons/icon-192.png', tag: TAG, data: '/#/' });
+    reg.showNotification(plan.title.replace('{n}', n), { body: plan.body, icon: '/brand/kumbuka-icon-192.png', tag: TAG, data: '/#/' });
   }
 
   // turning reminders on asks for the permission to notify, and for the worker to wake up by itself when it can
