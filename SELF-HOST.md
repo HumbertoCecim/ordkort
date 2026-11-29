@@ -25,6 +25,8 @@ Código original: https://github.com/silicq/ordkort . A licença AGPL-3.0 e os c
 - `WARM_PER_DAY=0` desativa geração automática de listas sem uso.
 - `PAID_DAILY_TOKENS=0` desativa fallback pago. Não cadastrar chave DeepInfra nesta instalação sem decisão explícita posterior.
 - `TTS_MODEL=@cf/deepgram/aura-2-en` e `TTS_LANG=en` selecionam a voz compatível; o orçamento positivo de 1.000 caracteres/dia limita o uso dessa instalação, sujeito à cota Workers AI compartilhada da conta.
+- Xitsonga (`ts`) pode usar Giggy com o Secret `GIGGY_API_KEY` e a voz pública `GIGGY_TS_VOICE` (Musa Dlamini nesta instalação). A chave dedicada e o Worker têm limite mensal de 2.000 créditos; não há plano pago contratado. O limite do Worker é uma estimativa conservadora pelas regras Fast: mínimo de 10 créditos ou 4 por bloco iniciado de 50 caracteres, incluindo espaços. A cota real e o saldo continuam sendo controlados pelo Giggy.
+- `GIGGY_TTS_MONTHLY_CREDITS=0` interrompe novas gerações. Áudios já gerados continuam disponíveis no cache D1 por um ano, entre regiões e dispositivos. Gravações nativas disponíveis têm prioridade. Cada pedido tem prazo de 12 segundos, sem repetição automática, com chave de idempotência para evitar cobranças duplicadas pelo mesmo pedido. A voz ainda precisa de avaliação de pronúncia, especialmente para xichangana de Moçambique.
 - Limites de armazenamento, voz e solicitações são menores que os defaults públicos. Cotas de provedores externos continuam valendo.
 - Os crons originais continuam configurados: limpeza diária e chamada de aquecimento que retorna sem gerar conteúdo quando seu limite é zero. Horários de cron são UTC.
 
@@ -51,6 +53,8 @@ Secrets são cadastrados separadamente, pelo dashboard ou `wrangler secret put -
 A presença do servidor MCP não conecta automaticamente um cliente ChatGPT/Codex/Kody. Adicionar o endpoint no cliente desejado é uma etapa separada.
 
 Em 29/11/2026, a geração real de cinco palavras em polonês com base em português respondeu HTTP 200 em 3,8 segundos; a repetição respondeu HTTP 200 com `X-Cache: hit` em 178 ms. Uma explicação gramatical também respondeu HTTP 200. Esses tempos são medições pontuais, não garantia de latência. A suíte local passou em 274 testes.
+
+O áudio Giggy foi validado no mesmo dia: “Avuxeni” e “Avuxeni, naswona mi amukelekile.” produziram MP3 mono de 24 kHz. As duas gerações custaram 20 créditos gratuitos no painel Giggy; repetições responderam em cerca de 60 ms, sem novas gerações. O botão Ouvir entrou no estado de reprodução no Chrome. Para usar a integração, selecionar **Definições → Voz → Gravações e voz do site** em cada dispositivo; “Voz do dispositivo” força o motor local. A suíte completa passou em 288 testes. Usar `redirect: 'manual'` no pedido autenticado, rejeitando redirecionamentos sem encaminhar credenciais.
 
 ## Melhorias pessoais planejadas — ainda não ativadas
 

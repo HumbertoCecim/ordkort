@@ -5,6 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { audioOf } from '../src/sources/wiktionary.js';
 import { tts, singleWord, smallWav, MELO } from '../src/sources/voice.js';
+import { cacheForget } from '../src/core/db.js';
+import { browser } from './helpers.mjs';
 
 const PAGE = `<div class="mw-parser-output">
 <h2 id="Danish">Danish</h2>
@@ -245,4 +247,128 @@ test('Aura and legacy Melo use separate cache keys and each cached voice is reus
 test('nonsense is refused', async () => {
   assert.equal((await ask({ DB: db() }, 'xx', 'hus').catch((e) => e)).status, 400);
   assert.equal((await ask({ DB: db() }, 'nb', '   ').catch((e) => e)).status, 400);
+});
+
+const giggySettings = { GIGGY_API_KEY: 'test-key', GIGGY_TS_VOICE: '69acb5b7-7266-5090-beb3-97598aea77d7' };
+const monthlyKey = () => `tts:giggy:credits:${new Date().toISOString().slice(0, 7)}`;
+const forgetDB = (DB) => { for (const k of DB.cache.keys()) cacheForget(k); };
+function giggyFetch(reply = () => new Response(MP3, { headers: { 'Content-Type': 'audio/mpeg' } })) {
+  const f = fake(), upstream = globalThis.fetch, calls = [];
+  globalThis.fetch = async (url, init = {}) => {
+    if (new URL(url).host !== 'api.giggy.ai') return upstream(url, init);
+    calls.push({ text: JSON.parse(init.body).text, voice: JSON.parse(init.body).voice_id, identity: init.headers['Idempotency-Key'] });
+    return reply();
+  };
+  return { calls, restore: f.restore };
+}
+
+test('Tsonga Giggy audio survives regional cache misses through D1 without spending more credits', async () => {
+  const f = giggyFetch(), DB = db(), env = { ...giggySettings, DB };
+  const hadCaches = 'caches' in globalThis, real = globalThis.caches;
+  const emptyRegion = () => ({ default: { match: async () => undefined, put: async () => assert.fail('Giggy is stored durably, not only in a regional edge cache') } });
+  globalThis.caches = emptyRegion();
+  try {
+    const first = await ask(env, 'ts', 'Avuxeni vanghana.');
+    assert.equal(first.status, 200);
+    assert.equal(first.headers.get('Content-Type'), 'audio/mpeg');
+    assert.equal(decodeURIComponent(first.headers.get('X-Voice-By')), 'Giggy (Tsonga)');
+    assert.deepEqual(new Uint8Array(await first.arrayBuffer()), MP3);
+    assert.equal(f.calls.length, 1);
+    assert.equal(DB.cache.size, 1, 'the generated MP3 is saved in D1');
+    assert.equal(DB.hits.get(monthlyKey()), 10);
+    forgetDB(DB); // another Worker isolate has no in-memory memo
+    globalThis.caches = emptyRegion(); // another region also has no edge copy
+    const second = await ask(env, 'ts', 'Avuxeni vanghana.');
+    assert.equal(second.status, 200);
+    assert.deepEqual(new Uint8Array(await second.arrayBuffer()), MP3);
+    assert.equal(f.calls.length, 1, 'the shared D1 copy prevents regeneration');
+    assert.equal(DB.hits.get(monthlyKey()), 10, 'a cached playback spends no provider credits');
+  } finally {
+    forgetDB(DB); f.restore();
+    if (hadCaches) globalThis.caches = real; else delete globalThis.caches;
+  }
+});
+
+test('a changed Tsonga voice or case uses its own durable audio and provider identity', async () => {
+  const f = giggyFetch(), DB = db(), env = { ...giggySettings, DB };
+  try {
+    assert.equal((await ask(env, 'ts', 'Mi amukelekile.')).status, 200);
+    assert.equal((await ask({ ...env, GIGGY_TS_VOICE: 'd34baf2e-3009-531e-94a2-067252fb1f95' }, 'ts', 'Mi amukelekile.')).status, 200);
+    assert.equal((await ask(env, 'ts', 'mi amukelekile.')).status, 200);
+    assert.equal(f.calls.length, 3);
+    assert.equal(new Set(f.calls.map((c) => c.identity)).size, 3);
+    assert.equal(DB.cache.size, 3);
+    assert.equal(DB.hits.get(monthlyKey()), 30);
+  } finally { forgetDB(DB); f.restore(); }
+});
+
+test('monthly Giggy allowance admits only affordable generations; zero disables new speech', async () => {
+  const f = giggyFetch(), DB = db(), env = { ...giggySettings, DB, GIGGY_TTS_MONTHLY_CREDITS: '10' };
+  try {
+    assert.equal((await ask({ ...env, GIGGY_TTS_MONTHLY_CREDITS: '0' }, 'ts', 'Ndza khensa swinene.')).status, 404);
+    assert.equal(f.calls.length, 0);
+    assert.equal(DB.hits.get(monthlyKey()), undefined, 'disabled speech does not even reserve credits');
+    const statuses = await Promise.all(['Ndza khensa swinene.', 'Ndza khensa ngopfu.'].map(async (text) => (await ask(env, 'ts', text)).status));
+    assert.deepEqual(statuses.sort(), [200, 404]);
+    assert.equal(f.calls.length, 1, 'atomic reservations cannot both pass the same ten-credit allowance');
+    assert.equal(DB.hits.get(monthlyKey()), 20, 'rejected reservations remain conservative');
+    const paidText = f.calls[0].text;
+    assert.equal((await ask({ ...env, GIGGY_TTS_MONTHLY_CREDITS: '0' }, 'ts', paidText)).status, 200, 'existing audio still plays without new spending');
+    assert.equal(f.calls.length, 1);
+  } finally { forgetDB(DB); f.restore(); }
+});
+
+test('the default monthly allowance is 2000 credits and uses Fast block rounding', async () => {
+  const f = giggyFetch(), DB = db(), env = { ...giggySettings, DB };
+  DB.hits.set(monthlyKey(), 1988);
+  try {
+    // 101 characters require three Fast blocks (12 credits), not a ten-credit word minimum.
+    assert.equal((await ask(env, 'ts', 'a '.repeat(50) + 'a')).status, 200);
+    assert.equal(DB.hits.get(monthlyKey()), 2000);
+    assert.equal((await ask(env, 'ts', 'Swi famba kahle.')).status, 404);
+    assert.equal(f.calls.length, 1);
+  } finally { forgetDB(DB); f.restore(); }
+});
+
+test('a failed Giggy request preserves its reservation and lets the browser use its device voice', async () => {
+  const f = giggyFetch(() => new Response('private provider details', { status: 503 }));
+  const DB = db(), env = { ...giggySettings, DB, GIGGY_TTS_MONTHLY_CREDITS: '10' };
+  try {
+    const first = await ask(env, 'ts', 'Hi ta vonana mundzuku.');
+    assert.equal(first.status, 404);
+    assert.deepEqual(await first.json(), { error: 'none' });
+    assert.equal(DB.hits.get(monthlyKey()), 10);
+    assert.equal(DB.cache.size, 0, 'a provider failure is not saved as a permanent absence');
+    assert.equal((await ask(env, 'ts', 'Hi ta vonana mundzuku.')).status, 404);
+    assert.equal(f.calls.length, 1, 'an ambiguous failure cannot refund its budget and replay indefinitely');
+  } finally { forgetDB(DB); f.restore(); }
+});
+
+test('Tsonga recordings keep precedence and other languages never reach Giggy', async () => {
+  const f = giggyFetch(), DB = db(), env = { ...giggySettings, DB };
+  const upstream = globalThis.fetch;
+  globalThis.fetch = async (url, init) => new URL(url).host === 'en.wiktionary.org'
+    ? new Response(JSON.stringify({ parse: { text: PAGE.replaceAll('Danish', 'Tsonga').replace('lang="da"', 'lang="ts"') } })) : upstream(url, init);
+  try {
+    assert.equal((await ask(env, 'ts', 'xitsonga-native-test')).status, 200);
+    assert.equal(f.calls.length, 0, 'a native Wiktionary recording is used first');
+    assert.equal(DB.hits.get(monthlyKey()), undefined);
+    assert.equal((await ask(env, 'pl', 'Dzień dobry.')).status, 404);
+    assert.equal(f.calls.length, 0);
+  } finally { forgetDB(DB); f.restore(); }
+});
+
+test('the browser bypasses stale Tsonga 404 URLs and keeps case-sensitive Tsonga playback identities', async () => {
+  const { App } = browser(['public/js/media.js']);
+  const calls = [];
+  App.ai = { call: async (path) => { calls.push(path); return new Response(null, { status: 404 }); } };
+  await App.media.voice('  Avuxeni\n vanghana  ', 'ts');
+  await App.media.voice('Avuxeni vanghana', 'ts');
+  assert.equal(calls.length, 1, 'normalised spaces refer to the same audio');
+  assert.match(calls[0], /&v=2$/);
+  await App.media.voice('avuxeni vanghana', 'ts');
+  assert.equal(calls.length, 2, 'case is kept in the Tsonga audio identity');
+  await App.media.voice('Dzień dobry', 'pl');
+  assert.equal(calls.length, 3);
+  assert.doesNotMatch(calls[2], /&v=/, 'other languages retain their existing URL');
 });

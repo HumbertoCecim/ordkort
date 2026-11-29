@@ -206,11 +206,13 @@
      or a synthetic one, brought to one level (evened). Kept for the visit by language and text: an object URL, '' when
      the site has none (the system's voice then speaks), or the promise while it loads. */
   const voices = new Map();
-  const vkey = (text, lang) => lang + '\n' + String(text || '').trim().toLowerCase();
+  const vkey = (text, lang) => lang + '\n' + (lang === 'ts'
+    ? String(text || '').trim().slice(0, 200).normalize('NFC').replace(/\s+/g, ' ').trim()
+    : String(text || '').trim().toLowerCase());
   function voice(text, lang) {
     const k = vkey(text, lang);
     if (voices.has(k)) return Promise.resolve(voices.get(k));
-    const p = A.ai.call(`tts?l=${encodeURIComponent(lang)}&q=${encodeURIComponent(String(text).trim().slice(0, 200))}`)
+    const p = A.ai.call(`tts?l=${encodeURIComponent(lang)}&q=${encodeURIComponent(String(text).trim().slice(0, 200))}${lang === 'ts' ? '&v=2' : ''}`)
       .then((r) => (r.ok ? r.blob() : null))
       .then((b) => (b && /^audio\//.test(b.type) ? evened(b) : null))
       .then((b) => { const u = b ? URL.createObjectURL(b) : ''; voices.set(k, u); return u; })

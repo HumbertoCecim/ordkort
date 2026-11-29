@@ -33,6 +33,8 @@
     "GUARD_SITE_DAY": "40",
     "TTS_MODEL": "@cf/deepgram/aura-2-en",
     "TTS_LANG": "en",
-    "TTS_DAILY_CHARS": "1000"
+    "TTS_DAILY_CHARS": "1000",
+    "GIGGY_TS_VOICE": "69acb5b7-7266-5090-beb3-97598aea77d7",
+    "GIGGY_TTS_MONTHLY_CREDITS": "2000"
   }
 }
