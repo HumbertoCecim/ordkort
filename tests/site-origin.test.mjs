@@ -8,7 +8,7 @@ import * as mcp from '../src/mcp.js';
 import { describe } from '../src/decks/preview.js';
 import worker from '../src/worker.js';
 
-const SITE = 'https://missanga.pages.dev';
+const SITE = 'https://kumbuka.pages.dev';
 
 test('deployment origin is optional, normalized and HTTP-only', () => {
   assert.equal(siteURL(), DEFAULT_SITE_URL);
@@ -23,7 +23,7 @@ test('MCP discovery and initialize describe the self-host while retaining attrib
   assert.equal(mcp.serverCard(env).transport.url, SITE + '/mcp');
   assert.equal(mcp.serverCard(env).websiteUrl, SITE);
   assert.equal(mcp.aiCatalog(env).entries[0].url, SITE + '/mcp/server-card');
-  assert.equal(mcp.aiCatalog(env).entries[0].identifier, 'urn:air:missanga.pages.dev:mcp:ordkort');
+  assert.equal(mcp.aiCatalog(env).entries[0].identifier, 'urn:air:kumbuka.pages.dev:mcp:ordkort');
   const response = await mcp.handle(new Request(SITE + '/mcp', {
     method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } }),
   }), env, 'test');

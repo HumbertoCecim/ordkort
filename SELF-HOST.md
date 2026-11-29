@@ -1,17 +1,17 @@
 # Instalação pessoal do Ordkort
 
-Site: https://missanga.pages.dev/
+Site: https://kumbuka.pages.dev/
 
-Servidor MCP: https://missanga.pages.dev/mcp
+Servidor MCP: https://kumbuka.pages.dev/mcp
 
-Endereço anterior, mantido acessível para compatibilidade e transferência dos estudos: https://ordkort.humbertocljunior.workers.dev/ .
+Endereços anteriores, mantidos acessíveis para compatibilidade e transferência dos estudos: https://missanga.pages.dev/ e https://ordkort.humbertocljunior.workers.dev/ .
 
 Código original: https://github.com/silicq/ordkort . A licença AGPL-3.0 e os créditos originais permanecem no repositório. Este fork contém os pequenos ajustes de origem necessários para a instalação pessoal.
 
 ## Arquitetura
 
 - Um Worker serve os arquivos estáticos e as APIs originais do projeto.
-- O Pages `missanga` encaminha as requisições por um Service Binding para esse mesmo Worker. Não mantém outra cópia do app, dos Secrets ou do D1. Uma atualização normal do Worker aparece também no endereço Pages; não é necessário republicar o Pages a cada atualização do app.
+- O Pages `kumbuka` encaminha as requisições por um Service Binding para esse mesmo Worker. O Pages anterior, `missanga`, mantém a mesma ligação. Não mantêm outra cópia do app, dos Secrets ou do D1. Uma atualização normal do Worker aparece também nos endereços Pages; não é necessário republicar o Pages a cada atualização do app.
 - O binding `DB` aponta exclusivamente para o D1 `ordkort`. O schema original é inicializado pela primeira chamada à API, sem migração dos bancos EdgeEver/Kody.
 - Cartões, progresso e preferências ficam no IndexedDB do navegador. A sincronização opcional entre dispositivos guarda conteúdo cifrado no D1.
 - A geração textual usa uma chave Groq ou Gemini nos Secrets do Worker. O binding Workers AI é usado para voz sintética; não gera os cartões de texto neste projeto. Esta instalação usa Aura-2 em inglês, em vez do MeloTTS retirado de serviço em 20/11/2026. Outros idiomas continuam podendo usar gravações de dicionário ou a voz do dispositivo.
@@ -52,11 +52,11 @@ cd deploy/pages
 npx wrangler pages deploy --branch main
 ```
 
-O Service Binding `ORDKORT` aponta para o serviço `ordkort`. Ele atende o site, arquivos estáticos, `/api/*`, `/mcp`, `/s/*` e `/look/*`, sem redirecionar a barra de endereço. `SITE_URL` do Worker passa a ser `https://missanga.pages.dev`, inclusive para links criados pelo MCP. O endpoint antigo continua funcionando e gera links novos no endereço principal.
+O Service Binding `ORDKORT` aponta para o serviço `ordkort`. Ele atende o site, arquivos estáticos, `/api/*`, `/mcp`, `/s/*` e `/look/*`, sem redirecionar a barra de endereço. `SITE_URL` do Worker é `https://kumbuka.pages.dev`, inclusive para links criados pelo MCP. Os endpoints anteriores continuam funcionando e geram links novos no endereço principal. O Pages `missanga` não precisa de outro deploy: já encaminha para o mesmo serviço.
 
 ## Transferir estudos do endereço antigo
 
-O armazenamento do navegador é separado por origem. Abrir `missanga.pages.dev` não transfere automaticamente os dados locais do endereço anterior. Nenhum redirecionamento foi instalado no endereço antigo, para preservar o acesso a esses dados.
+O armazenamento do navegador é separado por origem. Abrir `kumbuka.pages.dev` não transfere automaticamente os dados locais de `missanga.pages.dev` ou do endereço Workers. Nenhum redirecionamento foi instalado nos endereços anteriores, para preservar o acesso a esses dados. Usar como origem da transferência o endereço em que os estudos foram feitos por último.
 
 1. No endereço antigo, exportar um backup nas Definições e conferir que a sincronização terminou.
 2. Usar a opção de vincular dispositivos no endereço antigo para gerar um código. No endereço novo, inserir esse código manualmente na opção de vinculação; o QR/link gerado no endereço antigo continuaria abrindo o endereço antigo.

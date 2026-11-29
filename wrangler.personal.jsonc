@@ -19,7 +19,7 @@
   "triggers": { "crons": ["17 3 * * *", "*/15 * * * *"] },
   "observability": { "enabled": false },
   "vars": {
-    "SITE_URL": "https://missanga.pages.dev",
+    "SITE_URL": "https://kumbuka.pages.dev",
     "AI_PER_HOUR": "40",
     "AI_PER_DAY": "120",
     "AI_DAILY_BUDGET": "250",
