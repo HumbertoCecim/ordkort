@@ -93,3 +93,74 @@ test('the paid fallback is asked only while its daily tokens last, and its token
 test('with no key at all the AI is "not configured"', async () => {
   await assert.rejects(groq({}, prompt), (e) => e.status === 503 && e.code === 'not_configured');
 });
+
+test('a stalled fetch is aborted once and its sole model is not retried', async () => {
+  let calls = 0, aborted = 0;
+  const logs = [], log = console.log;
+  console.log = (line) => logs.push(line);
+  globalThis.fetch = async (url, init) => {
+    calls++;
+    return new Promise((resolve, reject) => init.signal.addEventListener('abort', () => {
+      aborted++;
+      reject(init.signal.reason);
+    }, { once: true }));
+  };
+  try {
+    await assert.rejects(groq({ GEMINI_API_KEY: 'test', AI_MODELS: 'gemini:stalled-headers', AI_CALL_TIMEOUT_MS: '20' }, prompt), (e) => e.status === 503 && e.code === 'busy');
+    assert.equal(calls, 1);
+    assert.equal(aborted, 1);
+    assert.deepEqual(logs, [], 'timing logs are off by default');
+  } finally { console.log = log; }
+});
+
+test('headers do not complete a call whose JSON body never finishes', async () => {
+  let signal, calls = 0;
+  globalThis.fetch = async (url, init) => {
+    calls++;
+    signal = init.signal;
+    return { status: 200, ok: true, json: () => new Promise(() => {}) };
+  };
+  await assert.rejects(groq({ GEMINI_API_KEY: 'test', AI_MODELS: 'gemini:stalled-json', AI_CALL_TIMEOUT_MS: '20' }, prompt), (e) => e.status === 503);
+  assert.equal(calls, 1);
+  assert.equal(signal.aborted, true, 'a stuck body is bounded even if it ignores abort');
+});
+
+test('a timed-out model can fall back to another model within the operation budget', async () => {
+  const sent = [];
+  globalThis.fetch = async (url, init) => {
+    sent.push({ model: JSON.parse(init.body).model, signal: init.signal });
+    if (sent.length === 1) return new Promise(() => {});
+    return reply(200, ok);
+  };
+  assert.deepEqual(await groq({ GROQ_API_KEY: 'g', CEREBRAS_API_KEY: 'c', AI_MODELS: 'stalled-fallback,cerebras:ready-fallback', AI_CALL_TIMEOUT_MS: '20' }, prompt), { words: [] });
+  assert.deepEqual(sent.map((s) => s.model), ['stalled-fallback', 'ready-fallback']);
+  assert.equal(sent[0].signal.aborted, true);
+  assert.equal(sent[1].signal.aborted, false);
+});
+
+test('the overall deadline aborts work before a longer per-call timeout', { timeout: 500 }, async () => {
+  let signal;
+  globalThis.fetch = async (url, init) => { signal = init.signal; return new Promise(() => {}); };
+  await assert.rejects(groq({ GEMINI_API_KEY: 'test', AI_MODELS: 'gemini:total-deadline', AI_CALL_TIMEOUT_MS: '2500', AI_TOTAL_TIMEOUT_MS: '30' }, prompt), (e) => e.status === 503 && e.code === 'busy');
+  assert.equal(signal.aborted, true);
+});
+
+test('opt-in timing logs report phases and error names without keys, prompts or responses', async () => {
+  const logs = [], log = console.log;
+  console.log = (line) => logs.push(JSON.parse(line));
+  let calls = 0;
+  globalThis.fetch = async () => {
+    if (++calls === 1) throw new Error('failure with KEY_SECRET and PROMPT_SECRET');
+    return reply(200, { choices: [{ message: { content: '{"value":"RESULT_SECRET"}' } }] });
+  };
+  try {
+    assert.deepEqual(await groq({ GROQ_API_KEY: 'KEY_SECRET', CEREBRAS_API_KEY: 'KEY_SECRET', AI_MODELS: 'timing-error,cerebras:timing-ok', AI_DEBUG_TIMING: '1' }, { system: 'PROMPT_SECRET', user: 'PROMPT_SECRET' }), { value: 'RESULT_SECRET' });
+    assert.deepEqual(logs.map((entry) => entry.phase), ['start', 'error', 'start', 'headers', 'json']);
+    assert.deepEqual(logs[1].error, { name: 'Error' });
+    assert.equal(logs[3].provider, 'cerebras');
+    assert.equal(logs[3].model, 'timing-ok');
+    assert.equal(logs[3].status, 200);
+    assert.ok(logs.every((entry) => typeof entry.ms === 'number'));
+    assert.doesNotMatch(JSON.stringify(logs), /KEY_SECRET|PROMPT_SECRET|RESULT_SECRET|Authorization/);
+  } finally { console.log = log; }
+});

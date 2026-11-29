@@ -21,6 +21,26 @@ const DEFAULT_MODELS = [
 ];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Both headers and the response body must finish. The race also bounds work
+// that does not itself honour AbortSignal; abort still cancels the real fetch.
+async function within(ms, run, parent) {
+  parent?.throwIfAborted();
+  const ctrl = new AbortController();
+  let reject;
+  const expired = new Promise((_, fail) => { reject = fail; });
+  const abort = (reason) => { ctrl.abort(reason); reject(reason); };
+  const inherited = () => abort(parent.reason);
+  const timer = setTimeout(() => abort(new DOMException('AI deadline exceeded', 'TimeoutError')), ms);
+  parent?.addEventListener('abort', inherited, { once: true });
+  try { return await Promise.race([run(ctrl.signal), expired]); }
+  finally {
+    clearTimeout(timer);
+    parent?.removeEventListener('abort', inherited);
+  }
+}
+// Overrides may shorten deadlines for tests/diagnostics, never raise them.
+const timeoutOf = (value, max) => Math.max(1, Math.min(max, Number(value) || max));
+
 // models that hit their limit are skipped until the given time (within this isolate)
 const blockedUntil = new Map();
 
@@ -66,17 +86,28 @@ const siteModels = (env) => {
   return (list ? String(list).split(',').map((s) => s.trim()) : DEFAULT_MODELS).filter(Boolean);
 };
 
-export async function groq(env, { system, user, max = 2500, temperature = 0.35, effort = 'low', models = siteModels(env) }) {
+export async function groq(env, args) {
+  try {
+    return await within(timeoutOf(env.AI_TOTAL_TIMEOUT_MS, 60000), (signal) => runAI(env, args, signal));
+  } catch (e) {
+    if (e?.name === 'TimeoutError') throw new HttpError(503, 'busy');
+    throw e;
+  }
+}
+
+async function runAI(env, { system, user, max = 2500, temperature = 0.35, effort = 'low', models = siteModels(env) }, signal) {
   if (!configured(env)) throw new HttpError(503, 'not_configured');
   const list = models.map((n) => resolve(env, n)).filter(Boolean);
   const tooLong = new Set(); // models whose context or per-minute limit cannot hold this request
+  const timedOut = new Set(); // do not ask the same stalled model again in this operation
   let waited = 0;
   let room = max; // the answer's token limit; lowered when the plan's per-minute limit cannot fit the request
 
   for (let attempt = 0; attempt < list.length + 6; attempt++) {
+    signal.throwIfAborted();
     const now = Date.now();
-    const open = list.filter((x) => !tooLong.has(x.name));
-    if (!open.length) throw new HttpError(413, 'too_long');
+    const open = list.filter((x) => !tooLong.has(x.name) && !timedOut.has(x.name));
+    if (!open.length) throw new HttpError(timedOut.size ? 503 : 413, timedOut.size ? 'busy' : 'too_long');
     const m = open.find((x) => !((blockedUntil.get(x.name) || 0) > now));
     if (!m) {
       const wait = Math.min(...open.map((x) => blockedUntil.get(x.name))) - now;
@@ -97,15 +128,32 @@ export async function groq(env, { system, user, max = 2500, temperature = 0.35, 
     if (m.id === 'gemini') body.reasoning_effort = 'low';
 
     let res, data;
+    const started = Date.now();
+    const trace = (phase, error) => {
+      if (env.AI_DEBUG_TIMING === '1') console.log(JSON.stringify({
+        provider: m.id, model: m.model, phase, status: res?.status ?? null, ms: Date.now() - started,
+        ...(error ? { error: { name: error.name || 'Error' } } : {}),
+      }));
+    };
     try {
-      res = await fetch(m.url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${m.key}` },
-        body: JSON.stringify(body),
-      });
-      data = await res.json().catch(() => null);
+      trace('start');
+      await within(timeoutOf(env.AI_CALL_TIMEOUT_MS, 45000), async (callSignal) => {
+        res = await fetch(m.url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${m.key}` },
+          body: JSON.stringify(body), signal: callSignal,
+        });
+        callSignal.throwIfAborted();
+        trace('headers');
+        data = await res.json().catch(() => null);
+        callSignal.throwIfAborted();
+        trace('json');
+      }, signal);
       if (Array.isArray(data)) data = data[0]; // Gemini sends its errors in a list
-    } catch {
+    } catch (e) {
+      trace(e?.name === 'TimeoutError' ? 'timeout' : 'error', e);
+      signal.throwIfAborted();
+      if (e?.name === 'TimeoutError') { timedOut.add(m.name); continue; }
       blockedUntil.set(m.name, Date.now() + 3000);
       continue;
     }

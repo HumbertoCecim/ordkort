@@ -19,6 +19,8 @@ Código original: https://github.com/silicq/ordkort . A licença AGPL-3.0 e os c
 `wrangler.personal.jsonc` é a configuração desta instalação. `wrangler.jsonc` permanece com os defaults upstream para facilitar revisão e atualização. O banco de preview do autor não é utilizado.
 
 - `SITE_URL` determina a origem dos links MCP, previews, CORS e imagens.
+- `GEMINI_API_KEY` está cadastrado como Secret criptografado no Worker; `AI_MODELS=gemini:gemini-3.5-flash-lite` fixa o modelo textual desta instalação.
+- Cada chamada ao provedor tem limite de 45 segundos e a operação inteira, de 60 segundos, incluindo tentativas. Um provedor que excede esse prazo não é repetido na mesma operação. `AI_DEBUG_TIMING=1` habilita temporariamente logs de fase/status/duração, sem prompts, respostas ou chaves; fica desligado no uso normal.
 - O navegador usa sua própria origem e não envia consultas ao servidor alternativo do autor.
 - `WARM_PER_DAY=0` desativa geração automática de listas sem uso.
 - `PAID_DAILY_TOKENS=0` desativa fallback pago. Não cadastrar chave DeepInfra nesta instalação sem decisão explícita posterior.
@@ -47,3 +49,18 @@ Secrets são cadastrados separadamente, pelo dashboard ou `wrangler secret put -
 5. Testar exportação e sincronização em dispositivos separados antes de usá-las como única cópia dos estudos.
 
 A presença do servidor MCP não conecta automaticamente um cliente ChatGPT/Codex/Kody. Adicionar o endpoint no cliente desejado é uma etapa separada.
+
+Em 29/11/2026, a geração real de cinco palavras em polonês com base em português respondeu HTTP 200 em 3,8 segundos; a repetição respondeu HTTP 200 com `X-Cache: hit` em 178 ms. Uma explicação gramatical também respondeu HTTP 200. Esses tempos são medições pontuais, não garantia de latência. A suíte local passou em 274 testes.
+
+## Melhorias pessoais planejadas — ainda não ativadas
+
+Objetivos: polonês com português como base (`pl → pt`) e xichangana de Moçambique (`ts → pt`, com variedade explícita nas fontes e orientações).
+
+1. **Importar no baralho existente.** O link criado pelo MCP hoje sempre oferece criar outro baralho. Acrescentar uma escolha de destino na prévia, reutilizando `addCards`, permitirá manter um baralho principal por idioma. Mostrar quantos cartões serão acrescentados e quantos já existem; preservar o progresso dos anteriores.
+2. **Pequenos lotes noturnos.** Reaproveitar a manutenção na nuvem para preparar poucas palavras úteis. Começar com até três candidatos poloneses por noite e até dois candidatos em xichangana, somente quando houver uma fonte moçambicana adequada. Não criar conteúdo apenas para cumprir uma cota. Guardar referências e traduções propostas no EdgeEver, separadas das palavras pessoais.
+3. **Entrega simples.** Oferecer lotes revisados de cinco a dez cartões, por um link de importação. Evitar termos já propostos pela rotina e reutilizar o lote existente em novas tentativas. Limitar a fila de lotes pendentes para não acumular trabalho de revisão.
+4. **Ajustar conforme o uso.** Só depois avaliar geração por tema, áudio dos idiomas desejados ou uma integração explícita de progresso. O MCP atual não conhece o desempenho pessoal nem altera cartões já importados no aparelho.
+
+O aquecimento original continua desligado. Seu plano começa por outros pares de idiomas e não inclui `ts`; `WARM_PER_DAY` controla somente a quantidade de gerações, não escolhe nossos idiomas. Para polonês, uma tarefa pode chamar `/api/words` com par e tema explícitos para preparar o banco. Para xichangana moçambicano, usar extração de fontes escolhidas e revisão antes do MCP; o gerador genérico não impõe essa origem regional.
+
+Esses itens são um plano. Não foi criada uma nova rotina de palavras nem alterada a manutenção Kody/EdgeEver existente nesta etapa.

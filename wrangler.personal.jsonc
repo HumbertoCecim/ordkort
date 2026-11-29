@@ -24,6 +24,7 @@
     "AI_PER_DAY": "120",
     "AI_DAILY_BUDGET": "250",
     "AI_SHARED_TIMES": "1",
+    "AI_MODELS": "gemini:gemini-3.5-flash-lite",
     "PAID_DAILY_TOKENS": "0",
     "WARM_PER_DAY": "0",
     "STORE_PER_DAY_MB": "25",
