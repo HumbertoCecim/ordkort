@@ -176,6 +176,72 @@ test('a synthetic voice is kept in Cloudflare’s cache of the place, and served
   }
 });
 
+test('optional Aura streams MP3 for English, respects the budget, and leaves other languages to the device', async () => {
+  const f = fake(), calls = [];
+  const text = 'We live here.';
+  const AI = { run: async (model, input) => {
+    calls.push({ model, ...input });
+    return new ReadableStream({ start(c) { c.enqueue(MP3); c.close(); } });
+  } };
+  const env = { DB: db(), AI, TTS_MODEL: '@cf/deepgram/aura-2-en', TTS_LANG: 'en', TTS_DAILY_CHARS: String(text.length) };
+  try {
+    const r = await ask(env, 'en', text);
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('Content-Type'), 'audio/mpeg');
+    assert.equal(decodeURIComponent(r.headers.get('X-Voice-By')), 'Aura-2 (Workers AI)');
+    assert.deepEqual(new Uint8Array(await r.arrayBuffer()), MP3);
+    assert.deepEqual(calls, [{ model: env.TTS_MODEL, text, encoding: 'mp3' }]);
+    assert.equal(env.DB.cache.size, 0, 'synthetic audio stays out of D1');
+    assert.equal((await ask(env, 'en', 'Another sentence.')).status, 404, 'daily characters exhausted');
+    assert.equal((await ask(env, 'fr', 'Nous habitons ici.')).status, 404, 'the English model must not speak French');
+    assert.equal(calls.length, 1);
+    assert.equal((await ask({ ...env, TTS_MODEL: 'unsupported', TTS_DAILY_CHARS: '100' }, 'en', text)).status, 404);
+    assert.equal(calls.length, 1, 'unknown models are not called with a guessed payload');
+  } finally { f.restore(); }
+});
+
+test('Aura stops an oversized stream at 1 MB and handles empty or failed output gracefully', async () => {
+  let pulled = 0, cancelled = false;
+  const stream = new ReadableStream({
+    pull(c) { pulled++; c.enqueue(new Uint8Array(64 * 1024)); },
+    cancel() { cancelled = true; },
+  });
+  const env = { DB: db(), TTS_MODEL: '@cf/deepgram/aura-2-en', TTS_LANG: 'en', AI: { run: async () => stream } };
+  assert.equal((await ask(env, 'en', 'A long sentence.')).status, 404);
+  assert.equal(cancelled, true);
+  assert.ok(pulled <= 18, 'the rest of the stream is never buffered');
+  for (const output of [null, new ReadableStream({ start(c) { c.close(); } })]) {
+    env.AI.run = async () => output;
+    assert.equal((await ask(env, 'en', 'Another sentence.')).status, 404);
+  }
+  env.AI.run = async () => { throw new Error('unavailable'); };
+  assert.equal((await ask(env, 'en', 'Another sentence.')).status, 404);
+});
+
+test('Aura and legacy Melo use separate cache keys and each cached voice is reused', async () => {
+  const store = new Map(), calls = [];
+  const hadCaches = 'caches' in globalThis, real = globalThis.caches;
+  globalThis.caches = { default: { match: async (req) => store.get(req.url)?.clone(), put: async (req, res) => store.set(req.url, res) } };
+  const env = { DB: db(), AI: { run: async (model) => {
+    calls.push(model);
+    return model === '@cf/deepgram/aura-2-en'
+      ? new ReadableStream({ start(c) { c.enqueue(MP3); c.close(); } })
+      : { audio: Buffer.from(wav()).toString('base64') };
+  } } };
+  try {
+    const text = 'We live here.';
+    assert.equal((await ask(env, 'en', text)).headers.get('Content-Type'), 'audio/wav');
+    const aura = { ...env, TTS_MODEL: '@cf/deepgram/aura-2-en', TTS_LANG: 'en' };
+    assert.equal((await ask(aura, 'en', text)).headers.get('Content-Type'), 'audio/mpeg');
+    assert.equal(store.size, 2, 'a replacement never reuses stale legacy audio');
+    assert.equal((await ask(aura, 'en', text)).headers.get('Content-Type'), 'audio/mpeg');
+    assert.equal((await ask(env, 'en', text)).headers.get('Content-Type'), 'audio/wav');
+    assert.equal(calls.length, 2);
+  } finally {
+    if (hadCaches) globalThis.caches = real; else delete globalThis.caches;
+  }
+});
+
 test('nonsense is refused', async () => {
   assert.equal((await ask({ DB: db() }, 'xx', 'hus').catch((e) => e)).status, 400);
   assert.equal((await ask({ DB: db() }, 'nb', '   ').catch((e) => e)).status, 400);

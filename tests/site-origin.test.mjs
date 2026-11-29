@@ -23,6 +23,7 @@ test('MCP discovery and initialize describe the self-host while retaining attrib
   assert.equal(mcp.serverCard(env).transport.url, SITE + '/mcp');
   assert.equal(mcp.serverCard(env).websiteUrl, SITE);
   assert.equal(mcp.aiCatalog(env).entries[0].url, SITE + '/mcp/server-card');
+  assert.equal(mcp.aiCatalog(env).entries[0].identifier, 'urn:air:ordkort.humbertocljunior.workers.dev:mcp:ordkort');
   const response = await mcp.handle(new Request(SITE + '/mcp', {
     method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } }),
   }), env, 'test');
@@ -31,6 +32,12 @@ test('MCP discovery and initialize describe the self-host while retaining attrib
   assert.ok(result.instructions.includes('Powered by ordkort.com'));
   const get = await mcp.handle(new Request(SITE + '/mcp'), env, 'test');
   assert.equal((await get.json()).mcp, SITE + '/mcp');
+});
+
+test('a self-host does not advertise the upstream publisher registry key', async () => {
+  const request = new Request(SITE + '/.well-known/mcp-registry-auth');
+  assert.equal((await worker.fetch(request, { SITE_URL: SITE })).status, 404);
+  assert.equal((await worker.fetch(request, {})).status, 200);
 });
 
 test('MCP-created decks and designs point at the deployment that stores them', async () => {

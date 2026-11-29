@@ -2,14 +2,12 @@
 
    1. A native speaker: the recording on the word's Wiktionary page (Lingua Libre and others on Wikimedia Commons,
       under free licences), for a single word. "et hus" is looked up as "hus".
-   2. A synthetic voice from Workers AI (MeloTTS, on the site's own Cloudflare account: nothing goes to another
-      company), for the languages it speaks: English, Spanish, French, Chinese, Japanese and Korean. Within a daily
-      budget of characters for the whole site (TTS_DAILY_CHARS), well inside Workers AI's free daily allowance.
+   2. A synthetic voice from Workers AI: legacy MeloTTS, or optional Aura-2 for English when TTS_MODEL is configured.
+      Within a daily budget of characters for the whole site (TTS_DAILY_CHARS); set it for the chosen model's cost.
    3. Nothing: the browser then uses the system's voice.
 
    A native speaker's recording is kept in the shared cache for a year, so a word costs at most one lookup for
-   everybody. A synthetic voice is not: it is a WAV several times the size of a recording, and making it again costs
-   a fraction of the free allowance, so it is kept in Cloudflare's cache of the place it was asked from. The browser
+   everybody. A synthetic voice is kept in Cloudflare's cache of the place it was asked from. The browser
    keeps every answer too. Only the text and its language reach the server. */
 import { App } from '../core/shared.js';
 import { cacheGet, cacheSet, cacheOf, bump } from '../core/db.js';
@@ -22,6 +20,7 @@ const MAX_BYTES = 1024 * 1024;
 // the languages MeloTTS speaks, by its own codes (it says 'jp' and 'kr' where the site says 'ja' and 'ko')
 export const MELO = { en: 'en', es: 'es', fr: 'fr', zh: 'zh', ja: 'jp', ko: 'kr' };
 const MELO_MODEL = '@cf/myshell-ai/melotts';
+const AURA_MODEL = '@cf/deepgram/aura-2-en'; // optional replacement: TTS_MODEL + TTS_LANG=en
 
 const ARTICLES = /^(?:en|ei|et|ein|eit|der|die|das|le|la|les|el|los|las|il|lo|gli|un|une|una|uno|the|an?|to|å|att|ett|de|het|o|a|ο|η|το)\s+/i;
 // the word itself when the text is one word (with its article or "to" at most)
@@ -80,14 +79,21 @@ export function smallWav(bytes) {
   return out;
 }
 
-// → a synthetic voice, or { later } when there is none now (not kept: a language MeloTTS does not speak, no Workers AI
+// → a synthetic voice, or { later } when there is none now (not kept: an unsupported language, no Workers AI
 // here, the day's budget spent, a failure)
 async function synthetic(env, lang, text) {
-  if (!MELO[lang] || !env.AI) return { later: true };
+  const model = env.TTS_MODEL || MELO_MODEL;
+  const aura = model === AURA_MODEL;
+  if (!env.AI || (aura ? lang !== 'en' || (env.TTS_LANG && env.TTS_LANG !== lang) : model !== MELO_MODEL || !MELO[lang])) return { later: true };
   const budget = Number(env.TTS_DAILY_CHARS) || 100000;
   const used = await bump(env.DB, `tts:c:${new Date().toISOString().slice(0, 10)}`, 26 * 36e5, text.length);
   if (used > budget) return { later: true }; // the day's characters are spent: tomorrow it works again
-  const out = await env.AI.run(MELO_MODEL, { prompt: text, lang: MELO[lang] }).catch(() => null);
+  const out = await env.AI.run(model, aura ? { text, encoding: 'mp3' } : { prompt: text, lang: MELO[lang] }).catch(() => null);
+  if (aura) {
+    if (typeof out?.getReader !== 'function') return { later: true };
+    const bytes = await readBytes(out, MAX_BYTES).catch(() => null);
+    return bytes?.length ? { t: 'audio/mpeg', d: b64(bytes), by: 'Aura-2 (Workers AI)', made: true } : { later: true };
+  }
   if (typeof out?.audio !== 'string' || out.audio.length > MAX_BYTES * 8) return { later: true };
   let wav;
   try { wav = smallWav(unb64(out.audio)); } catch { wav = null; }
@@ -114,7 +120,8 @@ export async function tts(request, env, key) {
   const lang = u.searchParams.get('l') || '';
   const text = str(u.searchParams.get('q'), 200).replace(/\s+/g, ' ').trim();
   if (!App.langs.has(lang) || !text) throw new HttpError(400, 'bad_request');
-  const k = 'tts1:' + (await sha256(lang + '\n' + text.toLowerCase())).slice(0, 32);
+  const provider = env.TTS_MODEL ? `${env.TTS_MODEL}:${env.TTS_LANG || 'en'}\n` : '';
+  const k = 'tts1:' + (await sha256(provider + lang + '\n' + text.toLowerCase())).slice(0, 32);
   const hit = await cacheGet(env.DB, k, YEAR);
   if (hit) return hit.none ? none() : answer(hit);
   const made = await edge()?.match(edgeKey(k)).catch(() => null);

@@ -500,7 +500,7 @@ export function aiCatalog(env) {
   return {
     specVersion: '1.0',
     entries: [{
-      identifier: 'urn:air:ordkort.com:mcp:ordkort',
+      identifier: `urn:air:${new URL(siteURL(env)).hostname}:mcp:ordkort`,
       displayName: 'Ordkort MCP server',
       description: 'Flashcard decks with pictures and card designs for Ordkort, as links to add them.',
       type: 'application/mcp-server-card+json',

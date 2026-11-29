@@ -11,7 +11,7 @@ Código original: https://github.com/silicq/ordkort . A licença AGPL-3.0 e os c
 - Um Worker serve os arquivos estáticos e as APIs originais do projeto.
 - O binding `DB` aponta exclusivamente para o D1 `ordkort`. O schema original é inicializado pela primeira chamada à API, sem migração dos bancos EdgeEver/Kody.
 - Cartões, progresso e preferências ficam no IndexedDB do navegador. A sincronização opcional entre dispositivos guarda conteúdo cifrado no D1.
-- A geração textual usa uma chave Groq ou Gemini nos Secrets do Worker. O binding Workers AI é usado para voz sintética; não gera os cartões de texto neste projeto.
+- A geração textual usa uma chave Groq ou Gemini nos Secrets do Worker. O binding Workers AI é usado para voz sintética; não gera os cartões de texto neste projeto. Esta instalação usa Aura-2 em inglês, em vez do MeloTTS retirado de serviço em 20/11/2026. Outros idiomas continuam podendo usar gravações de dicionário ou a voz do dispositivo.
 - O MCP original é público, sem OAuth. Ele cria links para importar baralhos e aparências, e não lê o progresso ou os cartões privados de um dispositivo. Não oferece interface MCP Apps embutida.
 
 ## Configuração pessoal
@@ -22,6 +22,7 @@ Código original: https://github.com/silicq/ordkort . A licença AGPL-3.0 e os c
 - O navegador usa sua própria origem e não envia consultas ao servidor alternativo do autor.
 - `WARM_PER_DAY=0` desativa geração automática de listas sem uso.
 - `PAID_DAILY_TOKENS=0` desativa fallback pago. Não cadastrar chave DeepInfra nesta instalação sem decisão explícita posterior.
+- `TTS_MODEL=@cf/deepgram/aura-2-en` e `TTS_LANG=en` selecionam a voz compatível; o orçamento positivo de 1.000 caracteres/dia limita o uso dessa instalação, sujeito à cota Workers AI compartilhada da conta.
 - Limites de armazenamento, voz e solicitações são menores que os defaults públicos. Cotas de provedores externos continuam valendo.
 - Os crons originais continuam configurados: limpeza diária e chamada de aquecimento que retorna sem gerar conteúdo quando seu limite é zero. Horários de cron são UTC.
 

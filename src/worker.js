@@ -14,7 +14,7 @@ import * as mcp from './mcp.js';
 import * as preview from './decks/preview.js';
 import { warmOne } from './ai/warm.js';
 import * as mail from './mail.js';
-import { siteURL } from './core/site.js';
+import { DEFAULT_SITE_URL, siteURL } from './core/site.js';
 
 const DAILY = '17 3 * * *'; // the daily cron in wrangler.jsonc; the other one fills the word bank
 
@@ -120,6 +120,8 @@ export default {
       } catch (e) { return errorResponse(e); }
     }
     if (url.pathname === '/.well-known/mcp-registry-auth') {
+      // The upstream publisher's key is not proof of ownership of a self-host.
+      if (siteURL(env) !== DEFAULT_SITE_URL) return new Response(null, { status: 404 });
       return new Response(mcp.REGISTRY_AUTH, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
     }
     // how AI clients find the MCP server: a catalog of what the site offers agents, and the server's card
