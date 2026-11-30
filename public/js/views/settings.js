@@ -103,7 +103,7 @@
 
   A.views.settings = {
     leave() { A.look.unpreview(); }, // the sample's CSS is only for this page
-    render(root) {
+    render(root, _params, query = new URLSearchParams()) {
       const s = A.store.settings;
       const set = (patch, rerender = false) => { A.store.set(patch); if (rerender) A.route(); else A.toast(t('set.saved')); };
 
@@ -120,6 +120,43 @@
       // two columns that fill on their own; in one column (a phone) `--o` puts the cards in the order of use
       const col = (...cards) => h('div', { class: 'set-col' }, cards);
       const at = (n, el) => { el.style.setProperty('--o', n); return el; };
+
+      const streakImport = () => {
+        const carry = s.streakCarry;
+        const days = h('input', {
+          type: 'number', class: 'input', min: 1, max: 100000, step: 1, required: true,
+          inputmode: 'numeric', value: query.get('streak') || carry?.days || '',
+          'aria-label': t('streak.import_days'),
+        });
+        const through = h('input', {
+          type: 'date', class: 'input', required: true, max: A.store.dayKey(),
+          value: query.get('through') || carry?.through || A.store.dayKey(),
+          'aria-label': t('streak.import_through'),
+        });
+        const form = h('form', {
+          onsubmit: (event) => {
+            event.preventDefault();
+            if (!A.store.importStreak(Number(days.value), through.value)) {
+              A.toast(t('streak.import_invalid'), 'error');
+              return;
+            }
+            A.toast(t('streak.import_saved'), 'ok');
+            A.go('#/');
+          },
+        },
+        h('p', { class: 'small muted' }, t('streak.import_hint')),
+        carry ? h('p', { class: 'small' }, t('streak.import_current', { n: carry.days, date: carry.through })) : null,
+        row(t('streak.import_days'), null, days),
+        row(t('streak.import_through'), null, through),
+        h('div', { class: 'row gap wrap' },
+          h('button', { type: 'submit', class: 'btn btn-primary' }, t('streak.import_apply')),
+          carry ? h('button', {
+            type: 'button', class: 'btn btn-ghost',
+            onclick: () => { A.store.set({ streakCarry: null }); A.go('#/settings'); },
+          }, t('streak.import_remove')) : null));
+        return h('details', { class: 'mcp-how', open: query.has('streak') },
+          h('summary', null, t('streak.import_title')), form);
+      };
 
       const uiSel = h('select', { class: 'select' },
         h('option', { value: '' }, t('set.ui_same')),
@@ -232,6 +269,7 @@
               h('li', null, h('a', { href: 'https://groq.com', target: '_blank', rel: 'noopener' }, 'Groq'), ' — ', t('set.src_groq')))))),
         col(
           at(2, card(t('set.study'),
+            streakImport(),
             row(t('set.direction'), null, A.segmented([
               { value: 'forward', label: `${s.target.toUpperCase()} → ${s.native.toUpperCase()}` },
               { value: 'reverse', label: `${s.native.toUpperCase()} → ${s.target.toUpperCase()}` },

@@ -397,12 +397,34 @@
       d.new++;
     }
   }
+  // A previous app's streak is one anchor, not invented card reviews. It travels
+  // with the normal settings backup/sync and never changes the study history.
+  function validStreakCarry(carry) {
+    if (!Number.isInteger(carry?.days) || carry.days < 1 || carry.days > 100000
+      || typeof carry.through !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(carry.through)) return null;
+    const date = new Date(carry.through + 'T12:00:00');
+    if (!Number.isFinite(date.getTime()) || dayKey(date) !== carry.through || carry.through > dayKey()) return null;
+    return { days: carry.days, through: carry.through };
+  }
+  function importStreak(days, through) {
+    const carry = validStreakCarry({ days, through });
+    if (!state.settings || !carry) return false;
+    set({ streakCarry: carry });
+    return true;
+  }
   function streak() {
+    const carry = validStreakCarry(state.settings?.streakCarry);
     const d = new Date();
-    if (!state.days[dayKey(d)]?.rev) d.setDate(d.getDate() - 1);
+    d.setHours(12, 0, 0, 0);
+    if (!state.days[dayKey(d)]?.rev && carry?.through !== dayKey(d)) d.setDate(d.getDate() - 1);
     let n = 0;
-    while (state.days[dayKey(d)]?.rev) { n++; d.setDate(d.getDate() - 1); }
-    return n;
+    for (;;) {
+      const key = dayKey(d);
+      if (carry?.through === key) return n + carry.days;
+      if (!state.days[key]?.rev) return n;
+      n++;
+      d.setDate(d.getDate() - 1);
+    }
   }
   function week() {
     const out = [];
@@ -705,7 +727,7 @@
     cards, card, addCards, updateCard, updateCards, deleteCard, resetCard, hasTerm, norm, fromBank, applyChecks, needsFill, junkTr, fillPatch,
     isCloze, gaps, plain, cleanExtra, cleanAlt, altText, parseAlt,
     sentences, sentenceWith, example, shown,
-    overview, streak, week, today, newToday,
+    overview, streak, importStreak, week, today, newToday,
     today, buildSession, cramQueue, answer, stage, MAX_BOX, schedule, preview, suspend, LEECH, boxFromS, dayKey, pairKey: () => pairKey(),
     get days() { return state.days; },
     addRecent, recent,

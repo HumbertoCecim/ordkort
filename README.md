@@ -123,6 +123,10 @@ Ordkort is a lightweight site for learning almost any language from almost any o
 - **Remembering better**: two answers or four (Again / Hard / Good / Easy), your own target retention, words
   you keep forgetting set aside, and *What goes wrong*: your answers read back as findings, each with one
   thing to do.
+- **Continue a previous streak**: Settings → Study accepts a personal total from another app and its last included
+  date. The next consecutive study day adds one; the import never creates past card reviews. It is removable,
+  backed up and optionally synced with settings. A link such as `/#/settings?streak=255&through=2026-11-30`
+  only prefills the form; saving is explicit on that person's device.
 - **Your own AI, through MCP**: connect Claude, ChatGPT or any MCP client to `https://ordkort.com/mcp` and ask it
   for a deck with pictures or a look for your cards; it answers with a link that adds it (see [MCP](#mcp)).
 - **Works offline**: a service worker keeps the site, so cards open without a connection.
