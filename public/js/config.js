@@ -13,7 +13,7 @@ App.config = {
   cacheKey: 'ordkort.cache.v1',  // saved AI answers (safe to clear)
   syncKey: 'ordkort.sync.v1',    // sync secret — stays on this device, never goes into backups
   cacheLimit: 300,
-  uiVersion: 9,                // bump when UI strings change, so machine-translated UIs are rebuilt
+  uiVersion: 10,               // bump when UI strings change, so machine-translated UIs are rebuilt
   featuredLanguages: ['ny', 'ts'], // shown first; the full language catalog remains available
   preferredNativeLanguages: ['pt', 'en', 'es'], // first choices for the language the learner already knows
   defaultUiLanguage: 'pt', // first-visit fallback when none of the browser's languages has welcome copy
